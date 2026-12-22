@@ -1,0 +1,29 @@
+{
+ "libero": [
+  "libero-standard-put_the_bowl_on_the_plate",
+  "libero-standard-pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+  "libero-standard-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+  "libero-standard-LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+  "libero-standard-put_the_bowl_on_the_stove",
+  "libero-standard-STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+  "libero-standard-put_the_cream_cheese_in_the_bowl",
+  "libero-standard-put_the_wine_bottle_on_the_rack",
+  "libero-standard-KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+  "libero-standard-LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+  "libero-standard-pick_up_the_cream_cheese_and_place_it_in_the_basket",
+  "libero-standard-pick_up_the_butter_and_place_it_in_the_basket",
+  "libero-standard-pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
+  "libero-standard-LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+  "libero-standard-pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+  "libero-standard-pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+  "libero-standard-push_the_plate_to_the_front_of_the_stove",
+  "libero-standard-pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate"
+ ],
+ "robocasa365": [
+  "robocasa365-standard-PickPlaceCounterToCabinet",
+  "robocasa365-standard-PickPlaceDrawerToCounter",
+  "robocasa365-standard-PickPlaceCounterToStove",
+  "robocasa365-standard-CoffeeSetupMug",
+  "robocasa365-standard-PickPlaceSinkToCounter"
+ ]
+}

@@ -1,0 +1,11 @@
+third_party/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+runs/
+exports/
+config.toml
+auth.json
+.env

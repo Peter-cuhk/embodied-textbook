@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "embodied-textbook"
+version = "0.6.0"
+description = "Record robot episodes with an AI agent, keep what it planned next to what happened, and share them"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+upload = ["huggingface_hub>=0.24"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+etb = "etb.collect.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["etb*"]
+
+[tool.setuptools.package-data]
+"etb.collect" = ["open_tasks.json"]
