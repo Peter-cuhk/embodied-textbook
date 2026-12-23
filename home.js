@@ -25,6 +25,9 @@ function did(t){
 }
 const aim = (t, el) => { const a = AIMS[t.i]; el.hidden = !a; if (a){ el.style.left = a[0] + "%"; el.style.top = a[1] + "%"; } };
 
+/* The film is stepped frame by frame, so it is loaded whole first: seeking a half-loaded file over the network stutters. */
+(self.MEDIA_URL ? Promise.resolve(MEDIA_URL("episode/film.mp4")) : fetch("episode/film.mp4").then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => "episode/film.mp4")).then(u => { $("h0").src = u; $("e0").src = u; });
+
 /* ---------- first screen: plays the second half of the episode, slowly where something happens ---------- */
 const BEATS = new Set([9, 24, 26, 28, 31, 37]), CH = [[9, "Picks up the cheese"], [24, "Closes on nothing"], [26, "Knocks the can over"], [28, "Changes its plan"], [31, "Grips it sideways"], [37, "Both in the basket"]];
 $("chapters").innerHTML = CH.map(([i, w]) => `<li><button type="button" data-c="${i}"><img src="${src(`episode/k${i}.jpg`)}" alt="">${w}</button></li>`).join("");
@@ -35,7 +38,7 @@ $("chapters").innerHTML = CH.map(([i, w]) => `<li><button type="button" data-c="
     $("p-said").textContent = `“${said(t)}”`; $("p-sim").textContent = done ? d : ""; $("live").className = "live " + (done ? c : ""); aim(t, $("h-aim")); };
   const seek = () => { const s = at(f); if (Math.abs(v.currentTime - s) > .02 && !v.seeking) v.currentTime = s; };
   const step = now => { const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (seen){ const t = T[i], beat = BEATS.has(i); if (f < t.f[1]) f = Math.min(t.f[1], f + dt * HZ * (beat ? .8 : 1.7)); else if (hold < (beat ? 2.4 : .5)) hold += dt; else { hold = 0; i = i + 1 < T.length ? i + 1 : 8; f = T[i].f[0]; } seek(); text(); }
+    if (seen && v.readyState > 1){ const t = T[i], beat = BEATS.has(i); if (f < t.f[1]) f = Math.min(t.f[1], f + dt * HZ * (beat ? .8 : 1.7)); else if (hold < (beat ? 2.4 : .5)) hold += dt; else { hold = 0; i = i + 1 < T.length ? i + 1 : 8; f = T[i].f[0]; } seek(); text(); }
     requestAnimationFrame(step); };
   $("chapters").onclick = e => { const b = e.target.closest("button"); if (!b) return; i = +b.dataset.c; f = T[i].f[calm ? 1 : 0]; hold = 0; shown = ""; seek(); text(); };
   const io = new IntersectionObserver(es => seen = es[0].isIntersecting); io.observe($("hero-film"));
