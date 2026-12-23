@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embodied Textbook</title>
+<meta name="claude:search" content="Project page for Embodied Textbook, an open robotics dataset of AI agents operating robots. A full-screen film of one real episode plays beside the agent's own words and what the simulator measured. Readers step through that episode decision by decision, then see five questions about the data, the benchmarks and the recording harness. Dark, calm research project page with one yellow accent and red for mistakes.">
+<meta name="description" content="Open robot data that keeps the reason behind every move.">
+<meta name="theme-color" content="#15110F">
+<meta property="og:title" content="Embodied Textbook">
+<meta property="og:description" content="Open robot data that keeps the reason behind every move.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2317545A'/%3E%3Cpath d='M16 10c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V9c-3-1-6-1-9 1zm0 0v14' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<a class="skip" href="#explore">Skip to the example</a>
+<div id="home">
+<div class="bar-top"><nav class="wrap" aria-label="Page sections"><a class="brand" href="#top">Embodied Textbook</a><a class="opt" href="#explore">Example</a><a class="opt" href="#data">Data</a><a class="opt" href="#benchmarks">Benchmarks</a><a class="opt" href="#harness">Harness</a><a href="#join-us">Join us</a><a class="cta" href="https://github.com/Peter-cuhk/embodied-textbook">Code</a></nav></div>
+<header id="top" class="hero">
+ <div class="shot">
+  <div class="film" id="hero-film"><p class="task">Task: put the soup and the cream cheese in the basket</p><div class="frame"><video id="h0" src="episode/film.mp4" poster="episode/film.jpg" muted playsinline preload="auto" aria-label="A robot arm misses a soup can, knocks it over, then picks it up from the side and puts it in a basket"></video><span class="aim" id="h-aim" hidden></span></div></div>
+  <div class="wrap">
+    <div><h1>Embodied Textbook</h1>
+      <p class="lede">An open dataset of AI agents operating robots. It keeps the reason behind every move, next to what physically happened.</p>
+      <div class="btns" id="links"></div></div>
+    <div class="live" id="live"><p id="p-said"></p><p id="p-sim"></p></div>
+  </div>
+ </div>
+ <ol class="wrap chapters" id="chapters" aria-label="Moments of the episode"></ol>
+</header>
+
+<main>
+<section aria-labelledby="h-idea"><div class="wrap idea">
+  <h2 id="h-idea">Most robot data records what moved. This also records why.</h2>
+  <p>Before every command, the agent writes down what it sees, where it aims and what it expects. The simulator then records what really happened: contact, slip, distance from the target. Mistakes stay in, with the moment the agent noticed them.</p>
+</div></section>
+
+<section class="ex wash" id="explore" aria-labelledby="h-ex">
+  <div class="wrap"><h2 id="h-ex">Open one trajectory</h2><p class="sub">The task: put the alphabet soup and the cream cheese in the basket. Drag the timeline, or jump to the next mistake.</p></div>
+  <div class="stage">
+    <div class="film"><div class="frame"><video id="e0" src="episode/film.mp4" poster="episode/film.jpg" muted playsinline preload="metadata" aria-label="The example episode"></video><span class="aim" id="e-aim" hidden></span></div></div>
+    <div class="say" id="panel" aria-live="polite"></div>
+  </div>
+  <div class="wrap">
+    <div class="bar"><button class="btn go" type="button" id="e-play">Play</button><button class="btn" type="button" id="e-prev">Back</button><button class="btn" type="button" id="e-next">Next</button><button class="btn red" type="button" id="e-bad">Next mistake</button></div>
+    <div class="tracks" id="tracks"></div>
+    <details class="all"><summary>Every label of this decision</summary><div class="cols" id="detail"></div></details>
+    <ul class="stats five" id="tally"></ul>
+  </div>
+</section>
+
+<section id="data" aria-labelledby="h-data"><div class="wrap">
+  <h2 id="h-data">What is in the release</h2>
+  <ul class="stats top">
+    <li><b id="n-target"></b><span>trajectories planned for the first release</span></li>
+    <li><b id="n-bench"></b><span>benchmarks in the first release</span></li>
+    <li><b id="n-rec"></b><span>trajectories recorded so far</span></li>
+  </ul>
+  <ul class="cards" style="margin-top:20px">
+    <li><h3>New trajectories</h3><p>About 1,000 from each of four benchmarks to start, failures included. Each carries the agent’s notes, the physical record and an exact replay.</p></li>
+    <li><h3>Public rollouts, one format</h3><p>Open robot-agent rollouts are scattered, and each stores something different. We convert them to one format and mark what the original never recorded.</p></li>
+    <li><h3>The recording harness</h3><p>The same tools, notes and checks run on every benchmark. It is open, so you can record your own agent with it.</p></li>
+  </ul>
+</div></section>
+
+<section class="wash" id="format" aria-labelledby="h-fmt"><div class="wrap">
+  <h2 id="h-fmt">Five questions a trajectory should answer</h2>
+  <div class="q"><div><h3>Why two timelines?</h3><p>After the can fell, the agent read the label and changed its plan. The robot did not move a frame. A log of controls shows nothing there, and a chat log skips the contact. We keep both and link every decision to the frames it caused.</p></div><div id="zoom"></div></div>
+  <div class="q"><div><h3>How finely is one action labelled?</h3><p>This is decision 26: one command, one second of motion. The aim was right and the hand stopped 0.5 cm from its target, yet the can went over.</p></div>
+    <div><ol class="shots"><li><img src="episode/c490.jpg" alt="The open gripper above the soup can"><span>It aims at the can</span></li><li><img src="episode/c497.jpg" alt="The gripper pushes the can, which starts to tilt"><span>It hits it with 21 N</span></li><li><img src="episode/c510.jpg" alt="The can leans far over"><span>The can tips by 43°</span></li></ol><ol class="trace" id="trace"></ol></div></div>
+  <div class="q"><div><h3>Do the words match the world?</h3><p>The agent’s words and the simulator’s record are stored apart, and neither corrects the other. Where they disagree, the disagreement is data. These are the counts for the episode above.</p></div>
+    <ul class="stats three"><li><b>26 of 30</b><span>predictions that a move would arrive were right</span></li><li><b>5 of 6</b><span>mistakes were noticed in the agent’s own notes</span></li><li><b>4 of 6</b><span>mistakes were later put right, checked in the physics</span></li></ul></div>
+  <div class="q"><div><h3>Will it fit another harness?</h3><p>Tool names differ between harnesses. What the hand should do does not. So every action is stored in three layers, and you keep the one that fits.</p></div>
+    <ol class="trace"><li><b>Original call</b><code>robot: move_eef x=0.061 y=-0.092 z=0.477 duration=1</code></li><li><b>Meaning</b><span>Move the hand to (0.061, −0.092, 0.477) m. Keep its direction. Leave the gripper open.</span></li><li><b>Executed</b><span>20 control steps, frames 490 to 510. The hand ends at (0.065, −0.092, 0.481) m.</span></li></ol></div>
+  <div class="q"><div><h3>What can a model learn from it?</h3><p id="k-note"></p></div><ol class="kinds8" id="kinds"></ol></div>
+  <div class="q"><div><h3>What do I download?</h3><p>The robot layer is a standard LeRobot v3 dataset and opens with the official loader. The second layer holds everything LeRobot has no place for.</p></div>
+    <pre class="tree" tabindex="0">dataset/
+├── meta/ data/ videos/     <b>LeRobot v3, loads as usual</b>
+└── textbook/
+    ├── turns.parquet       <b>one row per decision</b>
+    ├── messages/           <b>full dialogue with tool calls</b>
+    ├── images/             <b>every image the agent looked at</b>
+    ├── subtasks.parquet    <b>the plan and how it changed</b>
+    ├── events.parquet      <b>grasp, slip, push, topple, goal met</b>
+    ├── deviations.parquet  <b>each mistake, noticed and fixed</b>
+    ├── states/             <b>poses and contacts for every frame</b>
+    └── replay/             <b>exact actions, to run it again</b></pre></div>
+</div></section>
+
+<section id="benchmarks" aria-labelledby="h-b"><div class="wrap">
+  <h2 id="h-b">Eight benchmarks, one way of recording</h2>
+  <p class="sub">The first release covers four of them. All clips are agent-driven rollouts in simulation.</p>
+  <ul class="grid8" id="benches"></ul>
+</div></section>
+
+<section class="wash" id="harness" aria-labelledby="h-har"><div class="wrap">
+  <h2 id="h-har">A harness that also finishes the task</h2>
+  <p class="sub">Careful records of a weak agent would teach little, so the harness that writes the notes is also built to get the job done.</p>
+  <div class="har">
+    <div><p class="num">84%</p><p>of RoboCasa365 target50 runs solved: 82 of 98, with GPT-6.3 Astra and depth images.</p><p class="sub">The finishing rule was tuned after failures on the first of two seeds, and other harnesses have not yet been run under the same conditions.</p></div>
+    <ul class="know">
+      <li><h3>Tell the agent how to finish</h3><p>Release, withdraw the hand, push doors fully shut, look once more. On 21 tasks, this short rule raised successes from 11 to 20.</p></li>
+      <li><h3>Notes do not seem to cost success</h3><p>With plans and notes the agent solved 81 of 98 runs, without them 78 of 98. The difference is within noise.</p></li>
+      <li><h3>Wait until the scene is still</h3><p>Some simulators drop objects onto the table at the start, and the first image can be off by up to 7 cm. The agent sees nothing until everything has settled.</p></li>
+      <li><h3>Run every episode twice</h3><p>A fresh process repeats all actions and compares the full physics state. In the current RoboCasa365 batch, 837 of 837 runs came out identical.</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section aria-labelledby="h-next"><div class="wrap idea">
+  <h2 id="h-next">Next: small open models that use robots</h2>
+  <p>Today the agents in this dataset are large closed models. We want to train small open ones on it: models that look, act, notice a mistake and try again.</p>
+</div></section>
+
+<section class="wash" id="join" aria-labelledby="h-join"><div class="wrap idea">
+  <h2 id="h-join">Record with us</h2>
+  <div><p>The recording code is open source. The ten people with the most merged episodes will be offered authorship on the paper.</p>
+  <div class="btns"><a class="btn go" href="#join-us">Start recording</a><a class="btn" href="https://github.com/Peter-cuhk/embodied-textbook">GitHub</a></div></div>
+</div></section>
+</main>
+<section id="release" aria-labelledby="h-rel"><div class="wrap"><h2 id="h-rel">Release status</h2><ul class="res" id="res" style="margin-top:28px"></ul></div></section>
+<footer class="wrap end"><p>Embodied Textbook</p><p>Questions: <a href="https://github.com/Peter-cuhk/embodied-textbook/issues">GitHub issues</a></p></footer>
+</div>
+<div id="join-view" hidden>
+<header class="wrap" id="join-us">
+  <nav class="nav" aria-label="Page sections"><a class="home" href="#top">Embodied Textbook</a><a href="#start">Steps</a><a class="opt" href="#planner">Planner</a><a href="#credit">Credit</a><a href="https://github.com/Peter-cuhk/embodied-textbook">GitHub</a></nav>
+  <h1 class="page-h1">Join us to open the data</h1>
+  <div class="open" style="align-items:start;padding-top:0"><p class="lede">Many plans end the week with allowance left over. Our open-source tool turns it into robot episodes, in the hours before your week resets.</p><div class="links"><a class="pill go" href="https://github.com/Peter-cuhk/embodied-textbook">Get the code</a></div></div>
+</header>
+<div>
+<section id="start" aria-label="Steps" style="padding-top:clamp(20px,3vw,40px)">
+  <div class="wrap">
+    <ol class="guide">
+      <li><div><h2>Install</h2><p>You need Linux, Python 3.11 or newer, uv, and Claude Code or Codex. Then add one simulator. LIBERO-Plus and RoboCasa365 are supported today. The simulators are large downloads, and their guides are linked in the README.</p></div><div class="codebox"><pre class="code">git clone https://github.com/Peter-cuhk/embodied-textbook.git
+cd embodied-textbook
+bash scripts/setup_xsteer.sh
+pip install -e ".[upload]"</pre></div></li>
+      <li><div><h2>Sign in</h2><p>List your accounts in one settings file, then sign in to each with its official client. The tool never asks for a password or token. Accounts cannot see each other’s sign-in.</p></div><div class="codebox"><pre class="code">etb init
+etb login claude-1
+etb login codex-1</pre></div></li>
+      <li><div><h2>Try one, then let it run</h2><p>The first command records one episode now. The second waits for each account’s window and stops at your reserve, at a usage limit, or when a sign-in expires.</p></div><div class="codebox"><pre class="code">etb run --now --episodes 1
+etb run</pre></div></li>
+      <li><div><h2>Upload</h2><p>Account ids, local paths and logs are removed, and the result is scanned for keys and e-mail addresses. The batch goes to your own Hugging Face account, and you get a link to ask for a merge.</p></div><div class="codebox"><pre class="code">etb check
+etb upload --public</pre></div></li>
+    </ol>
+    <div class="terms"><h3>Check your provider’s terms first</h3><p>Use only accounts that belong to you. We cannot tell you that automated runs on a subscription are allowed. As of December 2026:</p><ul><li><a href="https://openai.com/policies/terms-of-use/">OpenAI’s terms</a> do not allow extracting output automatically, circumventing rate limits, or using output to develop competing models.</li><li><a href="https://code.claude.com/docs/en/legal-and-compliance">Anthropic’s Claude Code terms</a> say plan limits assume ordinary, individual use.</li></ul><p>An API key or an open model works too. The README shows how.</p></div>
+  </div>
+</section>
+<section class="wash" id="planner" aria-labelledby="h-plan">
+  <div class="wrap two">
+    <div><h2 id="h-plan">Plan your week</h2><p class="sub" style="margin-top:16px">Set the day each account resets. The settings below are what goes into <code>config.toml</code>. After the first episode, the tool reads the real reset time by itself.</p><div class="codebox" style="margin-top:22px"><pre class="code" id="conf" tabindex="0" aria-label="Settings for config.toml"></pre></div></div>
+    <div class="planner">
+      <div class="pt"><h3>Accounts</h3><label>Start <select id="lead"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option></select> before reset</label></div>
+      <div class="days" aria-hidden="true"><span></span><span class="wk" id="wk"></span><span></span></div><div id="lanes"></div>
+      <div class="addrow"><button class="ctl" type="button" data-add="Claude Code">Add Claude Code</button><button class="ctl" type="button" data-add="Codex">Add Codex</button><p class="legend"><span>Runs</span><span>Resets</span></p></div>
+    </div>
+  </div>
+</section>
+<section id="credit" aria-labelledby="h-cred">
+  <div class="wrap two">
+    <div><h2 id="h-cred">The top 10 will be offered authorship</h2><p class="sub" style="margin-top:16px">We check every batch again: complete files, matching checksums, no private data, no duplicates. Only merged episodes count. Contributors are ranked by merged episodes.</p><p class="sub" style="margin-top:12px">Closing date and final counting rule: Coming soon.</p></div>
+    <ol class="board" id="board"></ol>
+  </div>
+</section>
+</div>
+<footer class="wrap end"><p><a href="#top">Embodied Textbook</a></p><p>Questions: <a href="https://github.com/Peter-cuhk/embodied-textbook/issues">GitHub issues</a></p></footer>
+</div>
+<script src="episode/episode.js"></script>
+<script src="content.js"></script>
+<script src="home.js"></script>
+<script src="join.js"></script>
+</body>
+</html>
