@@ -380,3 +380,50 @@ header button:hover:not(:disabled),
     }
   }
 }
+
+/* Keep everything readable without scripts, in print, and with reduced motion. */
+@keyframes copy-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--rise-distance, 20px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes accent-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-rise="wait"] {
+    opacity: 0;
+  }
+  [data-rise="enter"] {
+    animation: copy-rise 740ms cubic-bezier(0.18, 0.84, 0.25, 1) var(--rise-delay) backwards;
+  }
+  h2[data-rise="enter"] {
+    --rise-distance: 32px;
+    animation-duration: 860ms;
+  }
+  .section h2[data-rise="enter"] em {
+    animation: accent-in 600ms ease-out calc(var(--rise-delay) + 120ms) backwards;
+  }
+  .eyebrow[data-rise],
+  .bench[data-rise] {
+    --rise-distance: 14px;
+  }
+  @media (max-width: 780px) {
+    [data-rise="enter"],
+    h2[data-rise="enter"] {
+      --rise-distance: 16px;
+      animation-duration: 640ms;
+      animation-delay: calc(var(--rise-delay) * 0.6);
+    }
+  }
+}

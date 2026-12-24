@@ -222,28 +222,65 @@
   if (still) sync();
   else intro();
 
-  // Stagger short groups as they enter. The document stays fully visible without JavaScript.
-  const sections = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      sections.unobserve(entry.target);
-      if (reduce.matches || still) continue;
-      const cards = [...entry.target.children];
-      cards.forEach((item, i) => {
-        item.animate(
-          [
-            { opacity: 0.12, transform: "translateY(14px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          {
-            duration: 510,
-            delay: i * 65,
-            easing: "cubic-bezier(.2,.72,.15,1)",
-            fill: "backwards",
-          },
-        );
-      });
+  // Observe individual blocks so a long column doesn't start animating below the fold.
+  function revealCopy() {
+    if (reduce.matches || navigator.connection?.saveData) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting, boundingClientRect } of entries) {
+          if (!isIntersecting) continue;
+          observer.unobserve(target);
+          // An anchor jump or restored scroll position may already put the text in reading position.
+          const inPlace = boundingClientRect.top < innerHeight * 0.25;
+          if (inPlace || reduce.matches) target.removeAttribute("data-rise");
+          else target.dataset.rise = "enter";
+        }
+      },
+      { rootMargin: "0px 0px -32px" },
+    );
+
+    const blocks = new Map();
+    function watch(element, delay) {
+      if (element.getBoundingClientRect().top < innerHeight - 32) return;
+      blocks.set(element, delay);
     }
-  });
-  document.querySelectorAll(".stills,.method,.steps,#benches").forEach((el) => sections.observe(el));
+
+    for (const [selector, delay] of [
+      [".episodeIntro h2, .section .eyebrow", 0],
+      [".episodeIntro p, .section h2", 85],
+      [".section .intro", 155],
+      ["#harness .intro + .link, #join-us .actions, .pilot", 100],
+    ]) {
+      document.querySelectorAll(selector).forEach((el) => watch(el, delay));
+    }
+    for (const group of document.querySelectorAll(
+      ".stills, .questions, .method, .steps, #data .columns, #benches",
+    )) {
+      const interval = group.id === "benches" ? 45 : 80;
+      Array.from(group.children).forEach((item, i) => watch(item, Math.min(i * interval, 280)));
+    }
+    for (const [element, delay] of blocks) {
+      element.style.setProperty("--rise-delay", delay + "ms");
+      element.dataset.rise = "wait";
+      observer.observe(element);
+    }
+    // A keyboard user can reach a link before it has scrolled into view.
+    document.addEventListener("focusin", (event) => {
+      const item = event.target.closest("[data-rise]");
+      if (item) {
+        observer.unobserve(item);
+        item.removeAttribute("data-rise");
+      }
+    });
+    reduce.addEventListener(
+      "change",
+      () => {
+        observer.disconnect();
+        document.querySelectorAll("[data-rise]").forEach((el) => el.removeAttribute("data-rise"));
+      },
+      { once: true },
+    );
+  }
+  // home.js populates the benchmark buttons later in the deferred script sequence.
+  document.addEventListener("DOMContentLoaded", revealCopy, { once: true });
 }
