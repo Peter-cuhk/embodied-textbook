@@ -612,32 +612,51 @@
   }
 
   const sample = $("sample");
-  function showSample(i, play) {
-    const [name, clip] = BENCHMARKS[i];
-    if (!clip) return;
-    if (play) stop();
-    $("sampleName").textContent = name;
-    sample.setAttribute("aria-label", name + " sample rollout");
-    sample.poster = "videos/" + clip + ".jpg";
-    sample.src = "videos/" + clip + ".mp4";
-    document
-      .querySelectorAll("button.bench")
-      .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.sample === i));
-    if (play) sample.play().catch(() => {});
-  }
-  BENCHMARKS.forEach(([name, clip, skill], i) => {
-    const el = document.createElement(clip ? "button" : "div");
+  const buttons = BENCHMARKS.map(({ name, skill }, i) => {
+    const el = document.createElement("button");
     el.className = "bench";
-    el.innerHTML =
-      "<span>" + (clip ? icon("circle-play") : "") + name + "</span><small>" + skill + "</small>";
-    if (clip) {
-      el.dataset.sample = i;
-      el.onclick = () => showSample(i, true);
-    }
+    el.setAttribute("aria-controls", "sample");
+    el.dataset.sample = i;
+    el.innerHTML = "<span>" + icon("circle-play") + esc(name) + "</span><small>" + esc(skill) + "</small>";
+    el.onclick = () => showSample(i, true);
     $("benches").append(el);
+    return el;
   });
+  const status = $("sampleStatus");
+  function showSample(i, play) {
+    const { name, clip, task, detail, credit, source } = BENCHMARKS[i];
+    if (play) stop();
+    buttons.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+    $("sampleName").textContent = task;
+    $("sampleKind").textContent = detail;
+    const link = $("sampleSource");
+    link.href = source;
+    link.innerHTML = source.startsWith("#")
+      ? esc(credit) + icon("arrow-up")
+      : "Video by " + esc(credit) + icon("arrow-up-right");
+    sample.setAttribute("aria-label", name + " · " + task);
+    status.hidden = true;
+    sample.poster = clip + ".jpg";
+    sample.src = clip + ".mp4";
+    if (play) {
+      const rect = sample.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight)
+        sample.scrollIntoView({ block: "start", behavior: "instant" });
+      sample.play().catch((err) => {
+        if (err.name === "NotAllowedError") {
+          status.textContent = "Press play to start the video.";
+          status.hidden = false;
+        }
+      });
+    }
+  }
+  sample.onplaying = () => (status.hidden = true);
+  sample.onerror = () => {
+    status.textContent = "Video unavailable. Select the task again to retry.";
+    status.hidden = false;
+  };
   showSample(0, false);
   new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) sample.pause();
+    if (!entry.isIntersecting && !document.fullscreenElement) sample.pause();
   }).observe(sample);
 }

@@ -24,14 +24,14 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="site.css?v=etb4" />
+    <link rel="stylesheet" href="site.css?v=etb5" />
     <link rel="stylesheet" href="home.css?v=etb4" />
     <link rel="stylesheet" href="motion.css?v=etb4" />
     <link rel="preload" as="image" href="videos/rollouts.jpg" />
     <script src="motion.js?v=etb4" defer></script>
     <script src="episode/episode.js?v=etb4" defer></script>
-    <script src="content.js?v=etb4" defer></script>
-    <script src="home.js?v=etb4" defer></script>
+    <script src="content.js?v=etb5" defer></script>
+    <script src="home.js?v=etb5" defer></script>
     <script src="join.js?v=etb4" defer></script>
   </head>
   <body id="top">
@@ -279,10 +279,14 @@
                   controls
                   id="sample"
                   preload="none"
-                  poster="videos/rc-tea.jpg"
+                  poster="videos/coffee.jpg"
                 ></video>
+                <span id="sampleStatus" role="status" hidden></span>
               </div>
-              <div class="between caption"><b id="sampleName"></b><span>Simulation rollout</span></div>
+              <div class="caption" aria-live="polite">
+                <b id="sampleName"></b>
+                <div class="between"><span id="sampleKind"></span><a id="sampleSource"></a></div>
+              </div>
             </div>
             <div id="benches"></div>
           </div>
