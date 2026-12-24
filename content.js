@@ -1,38 +1,77 @@
 "use strict";
-/* =====================================================================
-   EDIT THIS FILE. Everything that changes over time is here.
-   ===================================================================== */
-const CODE = "https://github.com/Peter-cuhk/embodied-textbook";
-
-/* url: null means "Coming soon". top: also shown at the top of the page. */
-const RELEASE = [
-  { name: "Code",     what: "Recording harness, contribution tool, export and replay", url: CODE, top: true },
-  { name: "Dataset",  what: "Episodes, notes and physical records", url: null, top: true },
-  { name: "Paper",    what: "Method and analysis", url: null, top: true },
-  { name: "Citation", what: "BibTeX entry", url: null }
-];
-
-/* First release: a target, not a count. RECORDED is what exists today. */
-const TARGET = 4000, TARGET_BENCHMARKS = 4, ALL_BENCHMARKS = 8;
-const RECORDED = { n: 837, what: "RoboCasa365", asOf: "24 December 2026" };
-
-/* clip: path without extension; needs an .mp4 and a .jpg. null: no clip yet. note: one short, true status line. */
+// Null clips are collection targets without a public sample.
 const BENCHMARKS = [
-  { name: "RoboCasa365",         clip: "videos/rc-tea",      note: "837 recorded" },
-  { name: "LIBERO-Plus",         clip: "videos/lb-drawer",   note: "Pilot recorded" },
-  { name: "RoboTwin 2.0",        clip: "videos/rt-shoe",     note: "Simulator runs" },
-  { name: "RoboDojo",            clip: "videos/rd-dolls",    note: "Simulator runs" },
-  { name: "XSteer Bench",        clip: "videos/xs-semantic", note: "Pilot recorded" },
-  { name: "BEHAVIOR-1K",         clip: null,          note: "Being set up" },
-  { name: "RoboColiseum II",     clip: null,          note: "Being set up" },
-  { name: "Embodied First Exam", clip: null,          note: "Being set up" }
+  ["RoboCasa365", "rc-tea", "Household tasks"],
+  ["LIBERO-Plus", "lb-drawer", "Tabletop robustness"],
+  ["RoboTwin 2.0", "rt-shoe", "Bimanual manipulation"],
+  ["RoboDojo Agent Track", "rd-dolls", "Dual-arm control"],
+  ["XSteer Bench", "xs-semantic", "Instruction following"],
+  ["BEHAVIOR-1K 2026", null, "Long-horizon tasks"],
+  ["RoboColiseum II", null, "Dexterous control"],
+  ["Embodied First Exam", null, "Physical reasoning"],
 ];
-
-/* Training samples generated from the first labelled RoboCasa365 episodes (five/status.json of rc1000-1223). */
-const SAMPLES = { episodes: 690, kinds: [
-  ["Locating objects", 48657], ["Next action", 47874], ["Predicting the result", 21767], ["Spotting an error", 11272],
-  ["Planning", 2926], ["Verifying success", 1421], ["Estimating progress", 947], ["Correcting a mistake", 286, true]
-] };
-
-/* Paste the "contributors" list that `etb rank --json` writes. */
-const CONTRIBUTORS = [];
+// Decision identifiers match the recording, including zero-duration calls.
+const TITLES = [
+  "Find the two items",
+  "Plan the pick order",
+  "Open the gripper",
+  "Check the camera axes",
+  "Approach the cheese",
+  "Move toward the base",
+  "Center the box",
+  "Lower the fingers",
+  "The hand stops short",
+  "Grasp the cheese",
+  "Test the grip",
+  "Clear the rim",
+  "Cross the corner",
+  "Align over the basket",
+  "Release the cheese",
+  "Check the first goal",
+  "Withdraw the hand",
+  "Approach the cans",
+  "Find the label",
+  "Inspect the blue can",
+  "Tilt the wrist",
+  "Center the gripper",
+  "Reach below the lid",
+  "Lower the fingers",
+  "The gripper closes on air",
+  "Open and realign",
+  "The can tips over",
+  "Lift away from the lid",
+  "Change the grasp plan",
+  "Approach from above",
+  "The fingers stop high",
+  "Grasp the can sideways",
+  "Test the lift",
+  "Clear the basket rim",
+  "Carry the can",
+  "Approach the basket",
+  "Find an open spot",
+  "Both items are inside",
+  "Release the can",
+  "The can shifts again",
+  "Confirm both goals",
+  "Verify the final result",
+];
+const BEATS = [
+  [24, 471, "Empty grasp"],
+  [26, 497, "Contact"],
+  [28, 523, "Replan"],
+  [31, 572, "Regrasp"],
+  [37, 648, "In basket"],
+  [41, 666, "Verify"],
+];
+const OUTCOMES = {
+  9: "The gripper holds the cream cheese box.",
+  14: "The box settles inside the basket. One of two goals is met.",
+  24: "The fingers close, but the gripper is empty.",
+  25: "The fingers reopen. The can is still on the table.",
+  26: "The gripper stops 5 mm from its target, but the can tilts 43°.",
+  27: "The can falls onto its side. The gripper is empty.",
+  31: "The fingers close around the can at frame 572.",
+  37: "Both goals are met at frame 648, before the fingers open.",
+  38: "The gripper releases the soup can inside the basket.",
+  39: "The can briefly leaves the goal region, then settles back inside.",
+};
