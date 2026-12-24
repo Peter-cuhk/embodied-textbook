@@ -24,411 +24,362 @@
     hz = 20,
     film = $("film");
   const mistake = (i) => E.mistakes.find((m) => m.turn === i);
-  const value = (b) => (b == null ? "No prediction" : b ? "Correct" : "Incorrect");
-  const fraction = (t) => t.goal.filter(Boolean).length + " of 2";
-  const style = (t) =>
-    mistake(t.i) ? "bad" : t.effect === "progress" || t.tool === "finish" ? "good" : t.tool;
-  const mm = (t) => Math.round(t.miss * 10) + " mm";
-  const result = (t) =>
-    OUTCOMES[t.i] ||
-    (t.tool !== "robot"
-      ? "No motion. " + fraction(t) + " goals met."
-      : (t.miss == null ? "" : "The hand stops " + mm(t) + " from its target.") +
-        (t.holding.length ? " It holds the " + t.holding[0] + "." : ""));
-  const row = (name, title, body, cls = "") =>
-    '<div class="' +
-    cls +
-    '"><div class="rowTitle">' +
-    icon(name) +
-    esc(title) +
-    "</div><p>" +
-    esc(body) +
-    "</p></div>";
-  const button = (i, txt) =>
+  const tools = { robot: "Move robot", look: "Observe", plan: "Update plan", finish: "Finish" };
+  const effects = {
+    free_motion: "Free motion",
+    carrying: "Carrying",
+    off_target: "Off target",
+    progress: "Progress",
+    released: "Released",
+    setback: "Setback",
+  };
+  const names = {
+    off_target: "Missed target",
+    empty_grasp: "Empty grasp",
+    toppled: "Object tipped over",
+    goal_lost: "Goal lost",
+  };
+  const words = (s) =>
+    String(s)
+      .replaceAll("_", " ")
+      .replace(/^./, (x) => x.toUpperCase());
+  const state = (t) =>
+    !t.loss ? "bad" : t.change === "advanced" ? "good" : t.tool === "robot" ? "action" : "neutral";
+  const camera = (s) => (s === "wrist" ? "Wrist" : "External");
+  const held = (s) => (s === "nothing" ? "empty gripper" : s);
+  const effect = (t) => effects[t.effect] || "—";
+  const mistakeName = (m) => m.kinds.map((k) => names[k] || words(k)).join(", ");
+  const responseLink = (i, txt) =>
     '<button class="link" data-jump="' + i + '">' + esc(txt) + " " + icon("arrow-right") + "</button>";
-  const label = (t) =>
-    mistake(t.i)
-      ? "Setback"
-      : t.effect === "progress"
-        ? "Progress"
-        : { look: "Observation", plan: "Plan", finish: "Success", robot: "Action" }[t.tool];
   let index = -1,
-    frame = 490,
-    tab = 0,
-    swapped = false,
+    frame = 64,
     playing = false,
     tour = false,
     pauseUntil = 0,
     remaining = 0,
     beat = 0,
     rate = 1;
-  const ticks = T.map((t) => {
-    const b = document.createElement("button");
-    b.className = "tick " + style(t);
-    b.dataset.tip = "D" + t.i;
-    b.setAttribute("aria-label", "Decision " + t.i + " · " + TITLES[t.i] + " · " + label(t));
-    b.title = b.getAttribute("aria-label");
-    b.onclick = () => jump(t.i);
-    $("turns").append(b);
-    return b;
+  const holdMs = 3400;
+  const rows = T.map((t) => {
+    const el = document.createElement("tr");
+    const m = mistake(t.i);
+    el.innerHTML =
+      '<td><button data-jump="' +
+      t.i +
+      '" aria-label="Go to decision ' +
+      t.i +
+      '">' +
+      t.i +
+      "</button></td><td>" +
+      tools[t.tool] +
+      "</td><td>" +
+      esc(t.note?.why || t.reason) +
+      "</td><td><code>" +
+      esc(t.cmd) +
+      '</code></td><td><span class="dot ' +
+      state(t) +
+      '"></span>' +
+      esc(effect(t)) +
+      (m && !m.kinds.includes(t.effect) ? " · " + esc(mistakeName(m)) : "") +
+      "</td>";
+    el.onclick = (e) => {
+      if (!e.target.closest("button") && !window.getSelection().toString())
+        el.querySelector("button").click();
+    };
+    $("decisionRows").append(el);
+    return el;
   });
-  const chapters = BEATS.map(([i, f, text]) => {
-    const b = document.createElement("button");
-    b.innerHTML = "<b>" + i + "</b> " + text;
-    b.setAttribute("aria-label", i + " " + text);
-    b.onclick = () => jump(i, f);
-    $("chapters").append(b);
-    return b;
-  });
-  function explain(t) {
-    const i = t.i,
-      n = t.note;
+
+  function annotation(t) {
+    const n = t.note,
+      l = t.raw.label,
+      p = n?.predict,
+      a = n?.aim,
+      m = mistake(t.i);
+    const check = (b) => (b == null ? "Not applicable" : b ? "✓ Correct" : "✕ Incorrect");
+    const grade = (b) => (b == null ? "" : b ? "positive" : "negative");
+    const field = (key, v, css = "") =>
+      v == null ? "" : "<dt>" + esc(key) + '</dt><dd class="' + css + '">' + esc(v) + "</dd>";
+    const group = (title, values, css = "") =>
+      '<section class="' + css + '"><h4>' + esc(title) + "</h4><dl>" + values + "</dl></section>";
+    const task =
+      { no_change: "Unchanged", advanced: "Advanced", both: "Lost and regained", set_back: "Set back" }[
+        t.change
+      ] || words(t.change);
+    let html = t.cmd ? '<code class="command">' + esc(t.cmd) + "</code>" : "";
     if (n) {
-      const why = i === 26 ? "Move 49 mm forward to line up the fingers with the soup can." : n.why;
-      return (
-        row("target", "Agent intent", why) +
-        row(
-          "eye",
-          "Expected outcome",
-          i === 26 ? "The lid should move closer to the fingertips in the wrist view." : n.expect,
-        ) +
-        row(mistake(i) ? "triangle-alert" : "activity", "Observed outcome", result(t), style(t))
+      html += group(
+        "Before the action",
+        field("Observation", n.seen) +
+          field("Previous result", words(n.last_result)) +
+          field("Difference", n.difference === "none" ? "None" : n.difference) +
+          field("Subtask", words(n.subtask) + " · " + t.progress + "% estimated progress") +
+          field("Rationale", n.why) +
+          (a ? field("Aim", camera(a.camera) + " camera (" + a.pixel.join(", ") + ") · " + a.what) : "") +
+          field("Expectation", n.expect) +
+          (p
+            ? field(
+                "Prediction",
+                (p.arrives ? "Reach target" : "Miss target") +
+                  " · " +
+                  held(p.holding) +
+                  " · " +
+                  p.confidence +
+                  "% confidence",
+              )
+            : ""),
       );
+      html += group(
+        "Simulator checks",
+        field("Actual effect", effect(t), "strong") +
+          field("Events", t.events.map(([k, o]) => words(k) + " · " + o).join(" / ") || "None") +
+          (t.i === 26 ? field("Contact", "21.48 N at frame 496 · 43° tilt at frame 497") : "") +
+          field("Holding", t.holding.join(", ") || "Nothing") +
+          (t.miss != null ? field("Target error", t.miss + " cm · " + t.deg + "°") : "") +
+          (a ? field("Aim landed on", t.aim_on || "No object") : "") +
+          (t.check
+            ? field("Arrival prediction", check(t.check.arrives_ok), grade(t.check.arrives_ok)) +
+              field("Grasp prediction", check(t.check.holding_ok), grade(t.check.holding_ok))
+            : "") +
+          field("Task status", task + " · " + t.goal.filter(Boolean).length + "/2 goals met"),
+      );
+    } else if (t.tool === "plan") {
+      html += group(
+        "Agent’s plan",
+        field("Rationale", t.reason) + field("Progress", t.progress + "% estimated"),
+      );
+      html += group("Subtasks", t.plan.map(([status, goal]) => field(words(status), goal)).join(""));
+      const claim = E.claims.find((c) => c.turn === t.i);
+      if (claim)
+        html += group(
+          "Simulator checks",
+          field("Claim", claim.wording) + field("Verdict", words(claim.verdict), "positive"),
+        );
+    } else if (t.tool === "look") {
+      html += group(
+        "Observation",
+        field("Looking for", t.reason) + field("Cameras", t.views.map(camera).join(", ")),
+      );
+    } else {
+      const v = E.verified;
+      html +=
+        group("Agent’s report", field("Result", "Success") + field("Evidence", t.reason)) +
+        group(
+          "Simulator checks",
+          field("Final goals", v.goal_true_at_end ? "Both met" : "Incomplete") +
+            field("Benchmark", v.benchmark_success ? "✓ Success" : "Failure", "positive") +
+            field("First success", "Step " + v.first_success_turn + " · frame " + v.first_success_frame),
+        );
     }
-    if (t.tool === "plan")
-      return (
-        row(
-          "eye",
-          "Agent observation",
-          i === 28 ? "The blue label confirms the soup can. It has settled on its side." : t.reason,
+    if (!n)
+      html += group(
+        "Physical timeline",
+        field("Motion", "No movement during this decision") +
+          field("Goals", t.goal.filter(Boolean).length + " of 2 met"),
+      );
+    if (m)
+      html +=
+        group(
+          "Mistake · " + mistakeName(m),
+          field(
+            "Noticed",
+            m.noticed == null ? "No acknowledgement recorded" : "Step " + m.noticed + " · " + m.said,
+          ) +
+            field("Adjustment", m.adjustment) +
+            field(
+              "Recovery",
+              m.fixed == null
+                ? "No verified recovery"
+                : "Step " + m.fixed + " · frame " + m.fixed_frame + " · " + m.basis,
+            ),
+          "mistakeBox",
         ) +
-        row(
-          "list-tree",
-          "Plan",
-          i === 28
-            ? "Close across the cylinder instead of reaching for the lid."
-            : t.plan.map(([state, goal]) => goal + " (" + state + ")").join(" · "),
-        ) +
-        row(
-          "clock-3",
-          "Physical timeline",
-          "Frame " + t.f[0] + " stays fixed. " + fraction(t) + " goals met.",
-        )
-      );
-    if (t.tool === "look")
-      return (
-        row("search", "Looking for", t.reason) +
-        row("camera", "Observation", i === 0 ? "External and wrist cameras" : "External camera") +
-        row("clock-3", "Physical timeline", "No motion while the agent inspects the scene.")
-      );
-    return (
-      row("eye", "Final observation", t.reason) +
-      row("circle-check", "Agent report", "Task complete.") +
-      row("goal", "Benchmark result", "Both items are in the basket at frame 666.", "good")
-    );
-  }
-  function revealNote() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    [...$("explanation").children].forEach((el, j) => {
-      el.animate(
-        [
-          { opacity: 0, transform: "translateY(6px)" },
-          { opacity: 1, transform: "none" },
-        ],
-        { duration: 260, delay: j * 65, fill: "backwards", easing: "cubic-bezier(.17,.75,.22,1)" },
-      );
-    });
+        (m.fixed != null && m.fixed !== t.i ? responseLink(m.fixed, "See recovery at step " + m.fixed) : "");
+    const fixes = E.mistakes.filter((m) => m.fixed === t.i && m.turn !== t.i);
+    if (fixes.length)
+      html +=
+        '<p class="positive recovered">Recovered from ' +
+        (fixes.length > 1 ? "steps " : "step ") +
+        fixes.map((m) => m.turn).join(" and ") +
+        ".</p>";
+    html +=
+      '<section id="training"><h4>Training use</h4><strong class="' +
+      (t.loss ? "positive" : "negative") +
+      '">' +
+      (t.loss ? "✓ Imitate this step" : "✕ Exclude this step from imitation") +
+      "</strong>" +
+      (t.loss ? "" : "<p>Keep the action in context so the model can learn from the recovery.</p>") +
+      "<p>" +
+      [
+        l.think_s == null ? null : l.think_s + " s thinking",
+        l.run_s == null ? null : l.run_s + " s execution",
+        l.output_tokens == null ? null : l.output_tokens + " output tokens",
+      ]
+        .filter(Boolean)
+        .join(" · ") +
+      "</p></section>";
+    return html;
   }
   function select(i) {
     if (index === i) return;
+    if (index >= 0) rows[index].removeAttribute("aria-current");
     index = i;
     const t = T[i];
-    $("ordinal").textContent = "Decision " + i;
-    $("badge").textContent = label(t);
-    $("badge").className = style(t);
-    $("prev").disabled = !i;
-    $("next").disabled = i === T.length - 1;
-    $("explanation").innerHTML = "<h3>" + TITLES[i] + "</h3>" + explain(t);
-    if (!playing && document.activeElement !== $("scrub")) revealNote();
+    rows[i].setAttribute("aria-current", "step");
+    $("ordinal").textContent = "Step " + i + " · " + tools[t.tool];
     $("range").textContent = t.f[0] === t.f[1] ? "Frame " + t.f[0] : "Frames " + t.f.join("–");
-    ticks.forEach((b, j) => {
-      b.classList.toggle("active", i === j);
-      b.setAttribute("aria-pressed", i === j);
-      b.tabIndex = i === j ? 0 : -1;
-    });
-    chapters.forEach((b, k) => b.setAttribute("aria-pressed", BEATS[k][0] === i));
-    if (!$("inspector").hidden) details();
-  }
-  function track(name, segments) {
-    return (
-      '<div class="track"><span>' +
-      name +
-      '</span><div class="trace">' +
-      segments
-        .map(
-          ([a, b, tag]) =>
-            '<span style="left:' +
-            (a / E.frames) * 100 +
-            "%;width:" +
-            ((b - a) / E.frames) * 100 +
-            '%" title="' +
-            esc(name + " · Frames " + a + "–" + (b - 1)) +
-            '">' +
-            esc(tag) +
-            "</span>",
-        )
-        .join("") +
-      "</div></div>"
+    $("prev").disabled = i === 0;
+    $("next").disabled = i === T.length - 1;
+    $("explanation").innerHTML = annotation(t);
+    $("rawTitle").textContent = "Raw annotation and " + t.raw.facts.length + " simulator facts";
+    $("record").textContent = JSON.stringify(
+      { tool: t.tool, command: t.cmd, reason: t.reason, plan: t.plan, ...t.raw },
+      null,
+      2,
     );
-  }
-  $("tracks").innerHTML =
-    track("Subtask", [
-      [0, 333, "Cream cheese"],
-      [333, 667, "Soup can"],
-    ]) +
-    track(
-      "Grasp",
-      E.grasps.map(([o, a, b]) => [a, b, o]),
-    ) +
-    E.goals
-      .map(([goal, spans]) => track(goal.startsWith("soup") ? "Soup in basket" : "Cheese in basket", spans))
-      .join("");
-  document.querySelectorAll(".trace").forEach(
-    (el) =>
-      (el.onclick = (e) => {
-        const rect = el.getBoundingClientRect();
-        seekFrame(Math.min(last, Math.max(0, Math.floor(((e.clientX - rect.left) * E.frames) / rect.width))));
-      }),
-  );
-  function details() {
-    const t = T[index],
-      n = t.note,
-      m = mistake(index),
-      l = t.raw.label;
-    $("detailTitle").textContent = "Decision " + index + " · " + TITLES[index];
-    document
-      .querySelectorAll("[data-tab]")
-      .forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.tab) === tab));
-    const pairs = [],
-      links = [];
-    const add = (title, text) => {
-      if (text !== null && text !== undefined && text !== "")
-        pairs.push("<div><dt>" + esc(title) + "</dt><dd>" + esc(text) + "</dd></div>");
-    };
-    if (tab === 0) {
-      add("Agent observation", n?.seen || t.reason);
-      const a = n?.aim;
-      if (a)
-        add(
-          "Aim · " + (a.camera === "wrist" ? "wrist" : "external") + " camera",
-          a.what + " · pixel (" + a.pixel.join(", ") + ")" + (t.aim_on ? " · points at " + t.aim_on : ""),
-        );
-      if (n?.predict)
-        add("Prediction", n.predict.confidence + "% confidence · expected to hold " + n.predict.holding);
-      if (t.check)
-        add(
-          "Prediction check",
-          "Arrival: " + value(t.check.arrives_ok) + " · Grasp: " + value(t.check.holding_ok),
-        );
-      if (t.miss != null) add("Final pose error", mm(t) + " · " + t.deg + "°");
-      add(
-        "Goals at the end of this decision",
-        fraction(t) + " met" + (t.progress != null ? " · Agent estimate: " + t.progress + "%" : ""),
-      );
-      if (t.events.length)
-        add("Simulator events", t.events.map(([k, o]) => k.replaceAll("_", " ") + " · " + o).join(" / "));
-      if (index === 26)
-        add(
-          "Contact and tilt",
-          "21.48 N at contact onset (frame 496). The event detector flags a 43° tilt at frame 497.",
-        );
-      if (m) {
-        add(
-          "Agent response",
-          m.noticed == null ? "No acknowledgement recorded." : "Decision " + m.noticed + " · " + m.said,
-        );
-        add(
-          "Recovery",
-          m.fixed == null
-            ? "No verified recovery linked to this deviation."
-            : "Decision " +
-                m.fixed +
-                " · frame " +
-                m.fixed_frame +
-                (index === 26 || index === 27 ? " · Shared by decisions 26 and 27." : ""),
-        );
-        if (m.noticed !== null) links.push(button(m.noticed, "See response"));
-        if (m.fixed !== null && m.fixed !== index) links.push(button(m.fixed, "See recovery"));
-      }
-      if (index === 28) links.push(button(31, "See the sideways grasp"));
-      if (index === 37) links.push(button(41, "Verify final state"));
-    } else if (tab === 1) {
-      add("Tool", t.tool);
-      add("Original command or note", t.cmd || t.reason);
-      add(
-        "Action meaning",
-        index === 26
-          ? "Move the open gripper to (0.061, −0.092, 0.477) m without changing its orientation."
-          : n?.why || TITLES[index],
-      );
-      add("Execution", t.f[1] - t.f[0] + " control steps · frames " + t.f.join("–"));
-      add("Outcome", result(t));
-      add("Execution time", l.run_s + " s wall time");
-    } else if (tab === 2) {
-      add(
-        "Imitation loss",
-        t.loss
-          ? "Enabled for this decision."
-          : "Masked. Keep the turn in context so later corrections remain understandable.",
-      );
-      add(
-        "Supervision",
-        t.loss
-          ? "Use the recorded " + t.tool + " call as a target."
-          : "Use the outcome for error detection and compare it with the prediction.",
-      );
-      add("Episode labels", "6 deviations · 5 noticed · 4 linked to 3 distinct recoveries.");
-      add("Recovery example", "After the can tips over, what should the gripper do next?");
-      links.push(button(28, "Revised plan"), button(31, "New grasp"), button(37, "Goal check"));
-    } else {
-      $("record").innerHTML =
-        '<pre tabindex="0">' +
-        esc(
-          JSON.stringify({ tool: t.tool, command: t.cmd, reason: t.reason, plan: t.plan, ...t.raw }, null, 2),
-        ) +
-        "</pre>";
-      return;
-    }
-    $("record").innerHTML = "<dl>" + pairs.join("") + "</dl>" + links.join("");
-  }
-  function inspect(open, which = 0) {
-    tab = which;
-    $("inspector").hidden = !open;
-    $("more").setAttribute("aria-expanded", open);
-    $("more").innerHTML =
-      (open ? "Hide annotation" : "View full annotation") + icon(open ? "arrow-up" : "arrow-down");
-    if (open) details();
+    $("record").scrollTop = 0;
   }
   function showArea(el) {
     if (!$("player").classList.contains("big")) el.scrollIntoView({ block: "start" });
-    else
-      $("player").scrollTo({ top: el === $("explore") ? 0 : $("inspector").offsetTop, behavior: "instant" });
+    else $("player").scrollTop = 0;
   }
-  $("more").onclick = () => {
-    stop();
-    inspect($("inspector").hidden);
-    showArea($("inspector").hidden ? $("explore") : $("inspector"));
-  };
-  $("collapse").onclick = () => {
-    inspect(false);
-    showArea($("explore"));
-  };
   $("all").onclick = () => {
     stop();
-    inspect(true);
     showArea($("explore"));
-    ticks[index].focus({ preventScroll: true });
   };
-  document.querySelectorAll("[data-tab]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        stop();
-        tab = +b.dataset.tab;
-        details();
-      }),
-  );
+  $("rawStep").ontoggle = () => {
+    if ($("rawStep").open) stop();
+  };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-jump]");
     if (!b) return;
     jump(+b.dataset.jump, b.dataset.frame == null ? undefined : +b.dataset.frame);
-    inspect(true, +b.dataset.panel || 0);
-    showArea(b.dataset.panel ? $("inspector") : $("explore"));
+    showArea(b.dataset.panel === "2" ? $("training") : $("explore"));
   });
-
-  // One encoded frame carries the 1600×900 scene and the simultaneous 256×256 wrist image.
-  const picture = $("picture").getContext("2d"),
-    inset = $("inset").getContext("2d");
-  const poster = new Image();
-  function draw(source = film) {
-    if (
-      source === film &&
-      (film.readyState < 2 || film.seeking || Math.abs(film.currentTime * hz - frame) > 1.5)
-    )
-      return;
-    const main = [0, 0, 1600, 900],
-      wrist = [1600, 0, 256, 256];
-    picture.fillStyle = "#171d26";
-    picture.fillRect(0, 0, 1600, 900);
-    if (swapped) {
-      picture.drawImage(source, ...wrist, 350, 0, 900, 900);
-      inset.drawImage(source, 350, 0, 900, 900, 0, 0, 256, 256);
-    } else {
-      picture.drawImage(source, ...main, 0, 0, 1600, 900);
-      inset.drawImage(source, ...wrist, 0, 0, 256, 256);
-    }
+  const tracks = $("tracks");
+  const pct = (f) => (100 * Math.min(f, last)) / last + "%";
+  function band(a, b, title, style, text = "") {
+    return (
+      '<span class="' +
+      style +
+      '" style="left:' +
+      pct(a) +
+      ";width:" +
+      pct(b - a) +
+      '" title="' +
+      esc(title).replaceAll('"', "&quot;") +
+      '">' +
+      esc(text) +
+      "</span>"
+    );
   }
-  poster.onload = () => {
-    if ((film.readyState < 2 || film.seeking) && frame === 490) draw(poster);
+  function lane(content) {
+    return '<div class="laneTrack">' + content + "</div>";
+  }
+  function progress(points, cls) {
+    let d = "M0 100";
+    for (const [f, q] of points) d += "H" + Math.min(f, last) + "V" + (100 - q);
+    return (
+      '<path d="' + d + "H" + last + '" class="' + cls + '" fill="none" vector-effect="non-scaling-stroke"/>'
+    );
+  }
+  const changes = [];
+  for (const [, segments] of E.goals) for (const [a, b] of segments) changes.push([a, 50], [b, -50]);
+  let percent = 0;
+  const truth = changes
+    .sort((a, b) => a[0] - b[0])
+    .filter(([f]) => f <= last)
+    .map(([f, q]) => [f, (percent += q)]);
+  const estimate = T.filter((t) => t.progress != null).map((t) => [t.f[0], t.progress]);
+  const errors = E.mistakes
+    .map(
+      (m) =>
+        (m.fixed_frame != null
+          ? band(m.frame, m.fixed_frame, "Recovery at frame " + m.fixed_frame, "connector") +
+            band(m.fixed_frame, m.fixed_frame, "Recovered", "recovery")
+          : "") +
+        '<button class="errorDot" style="left:' +
+        pct(m.frame) +
+        '" data-turn="' +
+        m.turn +
+        '" title="Step ' +
+        m.turn +
+        " · " +
+        mistakeName(m) +
+        '" aria-label="Mistake at step ' +
+        m.turn +
+        '"></button>',
+    )
+    .join("");
+  tracks.innerHTML =
+    lane(
+      T.filter((t) => t.f[1] > t.f[0])
+        .map((t) => band(...t.f, "Step " + t.i + " · " + TITLES[t.i], "motion " + state(t)))
+        .join(""),
+    ) +
+    lane(
+      E.subtasks
+        .map(([id, title, list]) => list.map(([a, b]) => band(a, b, title, "subtask", words(id))).join(""))
+        .join(""),
+    ) +
+    lane(E.grasps.map(([o, a, b]) => band(a, b, "Holding " + o, "held")).join("")) +
+    E.goals.map(([name, list]) => lane(list.map(([a, b]) => band(a, b, name, "met")).join(""))).join("") +
+    lane(errors) +
+    '<div class="curves"><svg viewBox="0 0 ' +
+    last +
+    ' 100" preserveAspectRatio="none" aria-hidden="true">' +
+    progress(truth, "actual") +
+    progress(estimate, "estimated") +
+    '</svg></div><div id="playhead"></div>';
+  function seekPointer(e) {
+    const rect = tracks.getBoundingClientRect();
+    const f = Math.max(0, Math.min(last, Math.round(((e.clientX - rect.left) * last) / rect.width)));
+    if (f !== frame) seekFrame(f);
+  }
+  tracks.onpointerdown = (e) => {
+    if (e.button !== 0 || e.target.closest(".errorDot")) return;
+    tracks.setPointerCapture(e.pointerId);
+    seekPointer(e);
   };
-  poster.src = "episode/opening.jpg";
-  // The marks refer to the external view only, at the exact saved frames.
-  // Coordinates are relative to the 1600 × 900 image, not to the page.
-  const markers = new Map([
-    [471, [24, 66.4, 50, "Empty grasp", "bad"]],
-    [490, [26, ...AIMS[26], "Target · soup can", "aim"]],
-    [497, [26, 67.7, 55.4, "43° tilt", "bad"]],
-    [523, [28, 70.8, 66.3, "Replan · side grasp", "aim"]],
-    [572, [31, 71.5, 65, "Grasp confirmed", "good"]],
-    [648, [37, 89.2, 42.7, "Can in basket", "good"]],
-    [666, [41, 89.2, 42.7, "Both goals met", "good"]],
-  ]);
-  const holdMs = 3400;
-  function mark(f) {
-    const point = markers.get(f);
-    const cue = $("cue");
-    const show = point && point[0] === index && !swapped && (!playing || pauseUntil);
-    cue.hidden = !show;
-    if (show) {
-      const [, x, y, text, color] = point;
-      cue.className = color;
-      cue.style.left = x + "%";
-      cue.style.top = y + "%";
-      cue.querySelector(".cueText").textContent = text;
-      $("aim").hidden = true;
+  tracks.onpointermove = (e) => {
+    if (tracks.hasPointerCapture(e.pointerId)) seekPointer(e);
+  };
+  tracks.querySelectorAll(".errorDot").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const i = +b.dataset.turn;
+        jump(i, mistake(i).frame);
+      }),
+  );
+  tracks.onkeydown = (e) => {
+    if (e.target !== tracks) return;
+    const next = { ArrowLeft: frame - 1, ArrowRight: frame + 1, Home: 0, End: last }[e.key];
+    if (next != null) {
+      e.preventDefault();
+      e.stopPropagation();
+      seekFrame(Math.max(0, Math.min(last, next)));
+    }
+  };
+  function update(f) {
+    frame = f;
+    $("physical").textContent = "Frame " + f + " / " + last + " · " + (f / hz).toFixed(2) + " s";
+    $("playhead").style.left = pct(f);
+    tracks.setAttribute("aria-valuenow", f);
+    tracks.setAttribute("aria-valuetext", "Frame " + f + ", decision " + index);
+    const a = T[index].note?.aim,
+      aim = $("aim");
+    aim.hidden = !a || (playing && !pauseUntil);
+    $("aimcap").style.visibility = aim.hidden ? "hidden" : "visible";
+    if (!aim.hidden) {
+      aim.style.left = (((a.camera === "wrist" ? 256 : 0) + a.pixel[0]) * 100) / 512 + "%";
+      aim.style.top = (a.pixel[1] * 100) / 256 + "%";
     }
     const timer = $("beatClock");
     timer.hidden = !tour || !(pauseUntil || remaining);
-    if (!timer.hidden) timer.textContent = beat + " / " + BEATS.length + " · " + BEATS[beat - 1][2];
+    if (!timer.hidden)
+      timer.textContent =
+        beat + " / " + BEATS.length + " · " + (index === 26 ? "43° tilt" : BEATS[beat - 1][2]);
   }
-  function update(f) {
-    frame = f;
-    $("scrub").value = f;
-    $("scrub").style.setProperty("--played", (100 * f) / last + "%");
-    $("physical").textContent = "Frame " + f + " · " + (f / hz).toFixed(2) + " s";
-    $("tracks").style.setProperty("--frame", (100 * f) / last + "%");
-    $("time").textContent = "0:" + String(Math.floor(f / hz)).padStart(2, "0");
-    $("scrub").setAttribute("aria-valuetext", "Frame " + f + " of " + last);
-    const a = T[index].note?.aim;
-    $("aim").hidden =
-      playing || !a || !AIMS[index] || T[index].f[0] !== frame || (a.camera === "wrist") !== swapped;
-    if (!$("aim").hidden) {
-      const [x, y] = swapped
-        ? [(350 + (a.pixel[0] * 900) / 256) / 16, (a.pixel[1] * 100) / 256]
-        : AIMS[index];
-      $("aim").style.left = x + "%";
-      $("aim").style.top = y + "%";
-    }
-    mark(f);
-  }
-  $("pip").onclick = () => {
-    swapped = !swapped;
-    $("viewName").textContent = swapped ? "Wrist view" : "External view";
-    $("pipLabel").textContent = swapped ? "External" : "Wrist";
-    $("pip").setAttribute("aria-label", swapped ? "Switch to external view" : "Switch to wrist view");
-    $("picture").setAttribute("aria-label", $("viewName").textContent + " of the robot task");
-    update(frame);
-    draw();
-  };
   function at(f) {
     const t = T.find((t) => t.f[0] <= f && t.f[1] > f);
     return t ? t.i : T.length - 1;
@@ -437,7 +388,7 @@
     select(i);
     update(f);
     if (film.readyState >= 1) film.currentTime = (f + 0.25) / hz;
-    else if (f !== 490) $("buffer").hidden = false;
+    else if (f !== 64) $("buffer").hidden = false;
   }
   function jump(i, f = T[i].f[0]) {
     stop();
@@ -447,7 +398,7 @@
     jump(at(f), f);
   }
   // Buffer once so a jump is accurate even on hosts without byte-range support.
-  fetch("episode/views.mp4", { priority: "low" })
+  fetch("episode/pair.mp4", { priority: "low" })
     .then((r) => {
       if (!r.ok) throw Error(r.status);
       return r.blob();
@@ -456,17 +407,16 @@
       film.src = URL.createObjectURL(blob);
     })
     .catch(() => {
-      film.src = "episode/views.mp4";
+      film.src = "episode/pair.mp4";
     });
   film.onloadedmetadata = () => {
     film.currentTime = (frame + 0.25) / hz;
     if (playing) resume();
   };
   film.onseeked = () => {
-    draw();
     $("buffer").hidden = true;
   };
-  film.onloadeddata = () => draw();
+
   film.onerror = () => {
     $("buffer").hidden = false;
     $("buffer").textContent = "Video unavailable. Reload to retry.";
@@ -480,7 +430,7 @@
     $("tour").innerHTML =
       control + (tour ? (playing ? "Pause walkthrough" : "Resume walkthrough") : "Play walkthrough");
     $("guidePlay").innerHTML = control + (tour ? (playing ? "Pause tour" : "Resume tour") : "Play tour");
-    $("play").innerHTML = icon(playing ? "pause" : "play");
+    $("play").textContent = playing ? "Pause" : "Play";
     for (const b of [$("play"), $("surface")])
       b.setAttribute("aria-label", (playing ? "Pause" : "Play") + (b === $("surface") ? " video" : ""));
     $("speed").textContent = (tour ? 0.5 : rate) + "×";
@@ -551,7 +501,7 @@
       return;
     }
     stop();
-    inspect(false);
+    $("rawStep").open = false;
     tour = playing = true;
     beat = 0;
     controls();
@@ -578,11 +528,9 @@
         pauseUntil = now + holdMs;
         $("beatClock").style.setProperty("--elapsed", 0);
         seek(i, k);
-        revealNote();
       } else if (f !== frame) {
         select(at(f));
         update(f);
-        draw();
       }
     }
     if (playing) requestAnimationFrame(tick);
@@ -598,12 +546,12 @@
       seek(41, last);
     }
   };
-  $("scrub").oninput = (e) => seekFrame(+e.target.value);
+
   $("prev").onclick = () => jump(index - 1);
   $("next").onclick = () => jump(index + 1);
   $("mistake").onclick = () => {
     const m = E.mistakes.find((m) => m.turn > index) || E.mistakes[0];
-    jump(m.turn);
+    jump(m.turn, m.frame);
   };
   $("speed").onclick = () => {
     if (tour) {
@@ -620,7 +568,7 @@
     $("large").setAttribute("aria-label", big ? "Restore player" : "Enlarge player");
     $("large").title = big ? "Restore" : "Expand";
     document
-      .querySelectorAll("body>header,body>footer,.hero,.episodeIntro,main>.section,.caption,.skip")
+      .querySelectorAll("body>header,body>footer,.hero,.episodeIntro,main>.section,#decisions,.skip")
       .forEach((el) => {
         el.inert = big;
       });
@@ -646,15 +594,15 @@
       if (T[next]) {
         e.preventDefault();
         jump(next);
-        if (e.target.closest(".tick")) ticks[next].focus({ preventScroll: true });
       }
     }
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && playing) toggle();
   });
-  const requested = Number(new URLSearchParams(location.search).get("step") ?? 26);
-  jump(Number.isInteger(requested) && T[requested] ? requested : 26);
+  const requested = Number(new URLSearchParams(location.search).get("step") ?? -1);
+  if (Number.isInteger(requested) && T[requested]) jump(requested);
+  else jump(4, 64);
   let ticking = false;
   function startTicks() {
     if (!ticking) {

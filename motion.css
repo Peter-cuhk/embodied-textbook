@@ -126,8 +126,7 @@ header button:hover:not(:disabled),
   margin: clamp(17px, 2.6vh, 31px) auto clamp(28px, 4vh, 44px);
   text-shadow: 0 1px 12px #040917;
 }
-.coverCopy .btn,
-#guidePlay {
+.coverCopy .btn {
   border-radius: 60px;
   min-height: 50px;
   padding: 12px 22px;
@@ -213,21 +212,6 @@ header button:hover:not(:disabled),
 .still #pauseCover svg + svg {
   display: block;
 }
-#explore {
-  padding-top: clamp(32px, 5.4vh, 64px);
-  scroll-margin-top: -20px;
-}
-.episodeIntro {
-  margin-bottom: 24px;
-}
-.episodeIntro h2 {
-  font-size: clamp(42px, 4.35vw, 66px);
-}
-#guidePlay {
-  color: var(--blue);
-  min-height: 42px;
-  padding: 9px 16px;
-}
 @keyframes reveal {
   0% {
     opacity: 0;
@@ -310,18 +294,6 @@ header button:hover:not(:disabled),
     padding: 10px 14px;
     min-height: 44px;
   }
-  .episodeIntro {
-    margin: 0 5px 17px;
-  }
-  .episodeIntro h2 {
-    font-size: clamp(30px, 7.9vw, 45px);
-  }
-  #guidePlay {
-    padding: 6px 10px;
-    min-height: 36px;
-    gap: 5px;
-    font-size: 12px;
-  }
   .motion-controls button {
     width: 35px;
     height: 35px;
@@ -362,15 +334,6 @@ header button:hover:not(:disabled),
       radial-gradient(ellipse 75% 46%, #050c1cfa 10%, #050c1cc9 53%, #050c1c31 100%);
   }
 }
-@media (max-width: 355px) {
-  #guidePlay {
-    font-size: 11px;
-    padding-inline: 8px;
-  }
-  .episodeIntro h2 {
-    font-size: 27px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -382,170 +345,6 @@ header button:hover:not(:disabled),
   }
   #wall {
     transition: none;
-  }
-}
-/* Callouts are attached to the recorded frame, including on a manual chapter jump. */
-#cue {
-  --signal: #80b5ff;
-  --reach: clamp(26px, 4vw, 64px);
-  position: absolute;
-  pointer-events: none;
-  width: 0;
-  height: 0;
-  color: white;
-}
-#cue.bad {
-  --signal: #ff995f;
-}
-#cue.good {
-  --signal: #46e2ae;
-}
-.cueDot {
-  position: absolute;
-  border-radius: 50%;
-  width: 14px;
-  height: 14px;
-  top: -7px;
-  left: -7px;
-  background: var(--signal);
-  border: 2px solid #fff;
-  box-shadow:
-    0 0 0 5px #0a16255e,
-    0 1px 10px #08142590;
-  z-index: 1;
-}
-.cueDot::before {
-  content: "";
-  position: absolute;
-  inset: -9px;
-  border-radius: 50%;
-  border: 1.5px solid var(--signal);
-}
-.cueLeader {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  height: 1.5px;
-  width: calc(var(--reach) * 1.414);
-  transform-origin: 100% 50%;
-  transform: rotate(45deg);
-  background: white;
-  box-shadow: 0 1px 2px #08142470;
-}
-.cueText {
-  position: absolute;
-  right: var(--reach);
-  bottom: var(--reach);
-  transform: translateY(50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: clamp(11px, 1vw, 14px);
-  line-height: 1.4;
-  font-weight: 550;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  backdrop-filter: blur(14px);
-  border-radius: 8px;
-  background: #09101fe8;
-  border: 1px solid #ffffff75;
-  padding: 7px 11px;
-  box-shadow: 0 4px 18px #070f2029;
-}
-.cueText::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--signal);
-}
-#beatClock {
-  position: absolute;
-  top: 17px;
-  right: 18px;
-  padding: 7px 12px;
-  font-size: 12px;
-  letter-spacing: 0;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  border: 1px solid #ffffff35;
-  border-radius: 7px;
-  pointer-events: none;
-  background: #07111fc7;
-  backdrop-filter: blur(12px);
-  overflow: hidden;
-}
-#beatClock::after {
-  position: absolute;
-  content: "";
-  height: 2px;
-  inset: auto 0 0 0;
-  transform: scaleX(var(--elapsed, 0));
-  transform-origin: 0 0;
-  background: #93b8ff;
-}
-.tick {
-  transition:
-    background 0.18s,
-    box-shadow 0.18s,
-    transform 0.2s;
-}
-.tick.active {
-  transform: translateY(-2px);
-}
-@keyframes signal {
-  0% {
-    transform: scale(0.6);
-    opacity: 1;
-  }
-  95%,
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
-}
-@keyframes leader {
-  from {
-    transform: rotate(45deg) scaleX(0);
-  }
-}
-@keyframes caption {
-  from {
-    opacity: 0;
-    transform: translate(7px, 50%);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cueDot::before {
-    animation: signal 1.85s ease-out 2;
-  }
-  .cueLeader {
-    animation: leader 0.26s ease-out both;
-  }
-  .cueText {
-    animation: caption 0.26s 0.18s ease-out both;
-  }
-  .tick:hover {
-    transform: translateY(-3px);
-  }
-}
-@media (max-width: 700px) {
-  #beatClock {
-    top: 10px;
-    right: 11px;
-    font-size: 10px;
-    padding: 5px 7px;
-  }
-  .cueText {
-    font-size: 11px;
-    gap: 6px;
-    padding: 5px 8px;
-  }
-  .cueDot {
-    width: 11px;
-    height: 11px;
-    top: -5.5px;
-    left: -5.5px;
   }
 }
 @keyframes withdraw {

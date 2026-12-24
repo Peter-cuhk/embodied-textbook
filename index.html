@@ -14,7 +14,7 @@
       content="An annotated dataset and open collection harness for robot agents."
     />
     <meta property="og:image" content="https://peter-cuhk.github.io/embodied-textbook/episode/film.jpg" />
-    <link rel="preload" href="episode/opening.jpg" as="image" />
+    <link rel="preload" href="episode/pair.jpg" as="image" />
     <link rel="icon" href="book.svg" />
     <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
     <link
@@ -24,15 +24,15 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="site.css?v=etb3" />
-    <link rel="stylesheet" href="home.css?v=etb3" />
-    <link rel="stylesheet" href="motion.css?v=etb3" />
+    <link rel="stylesheet" href="site.css?v=etb4" />
+    <link rel="stylesheet" href="home.css?v=etb4" />
+    <link rel="stylesheet" href="motion.css?v=etb4" />
     <link rel="preload" as="image" href="videos/rollouts.jpg" />
-    <script src="motion.js?v=etb3" defer></script>
-    <script src="episode/episode.js" defer></script>
-    <script src="content.js?v=etb3" defer></script>
-    <script src="home.js?v=etb3" defer></script>
-    <script src="join.js?v=etb3" defer></script>
+    <script src="motion.js?v=etb4" defer></script>
+    <script src="episode/episode.js?v=etb4" defer></script>
+    <script src="content.js?v=etb4" defer></script>
+    <script src="home.js?v=etb4" defer></script>
+    <script src="join.js?v=etb4" defer></script>
   </head>
   <body id="top">
     <a href="#explore" class="skip">Skip to the episode</a>
@@ -73,7 +73,7 @@
           </p>
           <div class="actions">
             <button class="btn primary" id="tour"><i data-icon="play"></i>Play walkthrough</button
-            ><button class="btn" id="all"><i data-icon="layers"></i>Explore all 42 decisions</button>
+            ><button class="btn" id="all"><i data-icon="layers"></i>Explore episode</button>
           </div>
         </div>
         <a class="down" href="#explore" aria-label="Scroll to the interactive episode"
@@ -88,98 +88,106 @@
           </button>
         </div>
       </div>
-      <section id="explore" aria-label="Interactive episode" class="wrap">
-        <div class="episodeIntro between">
-          <h2>Inside an <em>episode</em></h2>
-          <button class="btn" id="guidePlay"><i data-icon="play"></i>Play walkthrough</button>
-        </div>
-        <div class="player" id="player">
-          <div class="stage">
-            <div class="scene" id="scene">
-              <video id="film" muted playsinline preload="auto" hidden></video>
-              <canvas
-                id="picture"
-                width="1600"
-                height="900"
-                role="img"
-                aria-label="External view of the robot reaching for a can"
-              ></canvas>
-              <button id="surface" aria-label="Play video"></button>
-              <div class="camera"><i data-icon="video"></i><span id="viewName">External view</span></div>
-              <button id="pip" aria-label="Switch to wrist view" title="Switch camera">
-                <canvas width="256" height="256" id="inset"></canvas><span id="pipLabel">Wrist</span
-                ><i data-icon="switch-camera"></i>
-              </button>
-              <span id="aim" hidden></span>
-              <div id="cue" hidden aria-hidden="true">
-                <div class="cueDot"></div>
-                <div class="cueLeader"></div>
-                <div class="cueText"></div>
-              </div>
-              <div id="beatClock" hidden aria-hidden="true"></div>
-              <div id="buffer" role="status" hidden>Loading episode…</div>
-              <div class="transport">
-                <button id="play" aria-label="Play" title="Play or pause"><i data-icon="play"></i></button
-                ><span id="time">0:24</span>
-                <input type="range" id="scrub" aria-label="Video frame" min="0" max="666" value="490" />
-                <span>0:33</span
-                ><button id="speed" aria-label="Playback speed" title="Change playback speed">1×</button>
-                <button id="large" aria-label="Enlarge player" title="Expand">
-                  <i data-icon="maximize-2"></i>
-                </button>
-              </div>
+      <section id="explore" aria-label="Interactive episode">
+        <div class="viewer">
+          <div class="episodeIntro between">
+            <div>
+              <h2>Put both the alphabet soup and the cream cheese box in the basket</h2>
+              <p>
+                The agent correctly reported success. 42 decisions · 33 seconds · 6 mistakes · 3 distinct
+                recoveries · Exact physics replay
+              </p>
             </div>
-            <div class="note">
-              <div class="between">
-                <div class="step"><span id="ordinal">Decision 26</span><span id="badge">Setback</span></div>
-                <div class="arrows">
-                  <button id="prev" aria-label="Previous decision" title="Previous decision">
-                    <i data-icon="chevron-left"></i></button
-                  ><button id="next" aria-label="Next decision" title="Next decision">
-                    <i data-icon="chevron-right"></i>
-                  </button>
+            <button id="guidePlay" class="btn"><i data-icon="play"></i>Play tour</button>
+          </div>
+          <div class="player" id="player">
+            <div class="leftStack">
+              <div class="vidCard box">
+                <div class="scene" id="scene">
+                  <video
+                    id="film"
+                    muted
+                    playsinline
+                    preload="auto"
+                    poster="episode/pair.jpg"
+                    aria-label="Synchronized external and wrist cameras"
+                  ></video>
+                  <button id="surface" aria-label="Play video"></button>
+                  <div id="aim" hidden></div>
+                  <div id="beatClock" hidden></div>
+                  <div id="buffer" role="status" hidden>Loading episode…</div>
+                </div>
+                <div class="cameraLabels">
+                  <span>External camera</span><span id="aimcap">Agent’s aim</span><span>Wrist camera</span>
+                </div>
+                <div class="transport">
+                  <button id="play">Play</button>
+                  <button id="prev" aria-label="Previous decision">Previous</button>
+                  <button id="next" aria-label="Next decision">Next</button>
+                  <button id="mistake">Next mistake</button>
+                  <button id="speed" aria-label="Playback speed">1×</button>
+                  <span id="physical"></span>
+                  <button id="large" aria-label="Enlarge player"><i data-icon="maximize-2"></i></button>
                 </div>
               </div>
+              <div class="timeline box">
+                <div class="between">
+                  <h3>Timeline</h3>
+                  <span>Click or drag to seek</span>
+                </div>
+                <div id="chart">
+                  <div class="trackNames">
+                    <span>Decisions</span><span>Subtask</span><span>Holding</span><span>Soup in</span
+                    ><span>Cheese in</span><span>Mistakes</span>
+                    <div>Progress<small>100%</small><small>50%</small><small>0%</small></div>
+                  </div>
+                  <div
+                    id="tracks"
+                    role="slider"
+                    aria-label="Episode timeline"
+                    aria-valuemin="0"
+                    aria-valuemax="666"
+                    tabindex="0"
+                  ></div>
+                </div>
+                <div class="legend">
+                  <span>Action / agent estimate</span><span>Goal / recovery</span> <span>Mistake</span
+                  ><span>Holding an object</span>
+                </div>
+                <p class="goalKey">The green line shows how many of the two items are in the basket.</p>
+              </div>
+            </div>
+            <article class="note box" id="note" aria-label="Current decision">
+              <div class="step">
+                <h3 id="ordinal"></h3>
+                <span id="range"></span>
+              </div>
               <div id="explanation"></div>
-              <div class="noteFoot between">
-                <button class="link" id="more" aria-controls="inspector" aria-expanded="false">
-                  View full annotation<i data-icon="arrow-down"></i></button
-                ><span id="range" class="mono"></span>
-              </div>
-            </div>
+              <details id="rawStep">
+                <summary id="rawTitle">Raw annotation and simulator facts</summary>
+                <pre id="record" tabindex="0"></pre>
+              </details>
+            </article>
           </div>
-          <div class="rail">
-            <div class="between">
-              <strong>Decision timeline</strong>
-              <div class="key">
-                <span>Action</span><span>Plan &amp; checks</span><span>Setback</span><span>Progress</span>
-              </div>
-              <button id="mistake">Next mistake<i data-icon="skip-forward"></i></button>
+          <details id="decisions" class="box">
+            <summary>All 42 decisions</summary>
+            <div class="tableWrap">
+              <table aria-label="All episode decisions">
+                <thead>
+                  <tr>
+                    <th>Step</th>
+                    <th>Tool</th>
+                    <th>Agent’s rationale</th>
+                    <th>Command</th>
+                    <th>Observed effect</th>
+                  </tr>
+                </thead>
+                <tbody id="decisionRows"></tbody>
+              </table>
             </div>
-            <div id="turns" aria-label="Select a decision"></div>
-            <div class="chapters" id="chapters" aria-label="Key moments"></div>
-          </div>
-          <div id="inspector" hidden>
-            <div class="between">
-              <h3 id="detailTitle"></h3>
-              <button id="collapse" aria-label="Close annotation"><i data-icon="x"></i></button>
-            </div>
-            <div class="between physics">
-              <b>Physical timeline</b><span id="physical" class="mono"></span>
-            </div>
-            <div id="tracks"></div>
-            <div class="tabs" aria-label="Annotation views">
-              <button data-tab="0">Evidence</button><button data-tab="1">Tool call</button
-              ><button data-tab="2">Training</button><button data-tab="3">Raw JSON</button>
-            </div>
-            <div id="record"></div>
-          </div>
+          </details>
+          <noscript>Enable JavaScript to play the annotated episode.</noscript>
         </div>
-        <div class="caption between">
-          <p><b>Task</b> Put the soup can and the cream cheese in the basket.</p>
-          <span>42 decisions · 667 frames · 20 Hz</span>
-        </div>
-        <noscript>Enable JavaScript to play the annotated episode.</noscript>
       </section>
       <section class="section wrap" id="annotations">
         <div class="split">
