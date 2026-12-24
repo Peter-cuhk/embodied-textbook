@@ -24,12 +24,15 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="site.css?v=etb2" />
-    <link rel="stylesheet" href="home.css?v=etb2" />
+    <link rel="stylesheet" href="site.css?v=etb3" />
+    <link rel="stylesheet" href="home.css?v=etb3" />
+    <link rel="stylesheet" href="motion.css?v=etb3" />
+    <link rel="preload" as="image" href="videos/rollouts.jpg" />
+    <script src="motion.js?v=etb3" defer></script>
     <script src="episode/episode.js" defer></script>
-    <script src="content.js?v=etb2" defer></script>
-    <script src="home.js?v=etb2" defer></script>
-    <script src="join.js?v=etb2" defer></script>
+    <script src="content.js?v=etb3" defer></script>
+    <script src="home.js?v=etb3" defer></script>
+    <script src="join.js?v=etb3" defer></script>
   </head>
   <body id="top">
     <a href="#explore" class="skip">Skip to the episode</a>
@@ -49,18 +52,47 @@
       </div>
     </header>
     <main>
-      <div class="hero wrap">
-        <h1>Embodied <em>Textbook</em></h1>
-        <p>
-          An annotated dataset and open collection harness for robot agents. <br />See what an agent expected,
-          what happened, and how it recovered.
-        </p>
-        <div class="actions">
-          <button class="btn primary" id="tour"><i data-icon="play"></i>Play walkthrough</button
-          ><button class="btn" id="all"><i data-icon="layers"></i>Explore all 42 decisions</button>
+      <div class="hero" id="cover">
+        <div id="backdrop" aria-hidden="true">
+          <div id="wall"></div>
+          <video muted playsinline loop preload="none" id="reel" tabindex="-1"></video>
+        </div>
+        <div class="coverCopy wrap">
+          <svg class="folio" aria-hidden="true" viewBox="0 0 88 60" fill="none" stroke-linejoin="round">
+            <g id="leaf">
+              <path d="M44 54 Q27 42 3 47 L3 14 Q28 9 44 23Z" fill="#426eff" stroke="#779eff" />
+              <path d="M44 53 Q27 40 9 40 L9 7 Q30 9 44 22Z" fill="#87aaff" stroke="#accaff" />
+              <path d="M44 52 Q32 36 16 33 L16 1 Q32 5 44 21Z" fill="#e5efff" stroke="white" />
+            </g>
+            <use href="#leaf" transform="translate(88 0) scale(-1 1)" />
+          </svg>
+          <h1>Embodied <em>Textbook</em></h1>
+          <p>
+            An annotated dataset and open collection harness for robot agents. <br />See what an agent
+            expected, what happened, and how it recovered.
+          </p>
+          <div class="actions">
+            <button class="btn primary" id="tour"><i data-icon="play"></i>Play walkthrough</button
+            ><button class="btn" id="all"><i data-icon="layers"></i>Explore all 42 decisions</button>
+          </div>
+        </div>
+        <a class="down" href="#explore" aria-label="Scroll to the interactive episode"
+          ><i data-icon="chevron-down"></i
+        ></a>
+        <div class="motion-controls">
+          <button id="replayCover" aria-label="Replay opening animation" title="Replay opening">
+            <i data-icon="rotate-ccw"></i>
+          </button>
+          <button id="pauseCover" aria-label="Pause background motion" title="Pause background motion">
+            <i data-icon="pause"></i><i data-icon="play"></i>
+          </button>
         </div>
       </div>
       <section id="explore" aria-label="Interactive episode" class="wrap">
+        <div class="episodeIntro between">
+          <h2>Inside an <em>episode</em></h2>
+          <button class="btn" id="guidePlay"><i data-icon="play"></i>Play walkthrough</button>
+        </div>
         <div class="player" id="player">
           <div class="stage">
             <div class="scene" id="scene">
@@ -79,6 +111,12 @@
                 ><i data-icon="switch-camera"></i>
               </button>
               <span id="aim" hidden></span>
+              <div id="cue" hidden aria-hidden="true">
+                <div class="cueDot"></div>
+                <div class="cueLeader"></div>
+                <div class="cueText"></div>
+              </div>
+              <div id="beatClock" hidden aria-hidden="true"></div>
               <div id="buffer" role="status" hidden>Loading episode…</div>
               <div class="transport">
                 <button id="play" aria-label="Play" title="Play or pause"><i data-icon="play"></i></button
@@ -348,7 +386,7 @@
             </li>
           </ol>
           <div class="actions">
-            <a class="btn primary" href="https://github.com/Peter-cuhk/embodied-textbook#install"
+            <a class="btn primary" href="https://github.com/Peter-cuhk/embodied-textbook/releases/latest"
               ><i data-icon="github"></i>Get the harness</a
             ><button class="btn" id="setup" aria-expanded="false" aria-controls="guide">
               Setup &amp; schedule<i data-icon="chevron-down"></i>
@@ -358,9 +396,7 @@
             <p>
               Use accounts you own and only models whose terms permit automated collection and sharing. Check
               the
-              <a href="https://github.com/Peter-cuhk/embodied-textbook#before-you-share-accounts-and-terms"
-                >provider guidance</a
-              >
+              <a href="https://github.com/Peter-cuhk/embodied-textbook#before-you-share">provider guidance</a>
               before running. The planner below is a local preview. It reads no account data.
             </p>
             <div class="columns" id="start">
@@ -376,8 +412,13 @@
                 <pre>
 git clone https://github.com/Peter-cuhk/embodied-textbook.git
 cd embodied-textbook
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -e ".[upload]"
 bash scripts/setup_xsteer.sh
-pip install -e ".[upload]"
+bash scripts/setup_libero.sh
+export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
+python scripts/smoke_libero.py
 etb init</pre>
               </div>
             </div>
@@ -435,16 +476,19 @@ etb init</pre>
               <div>
                 <h3>Share for review</h3>
                 <p>
-                  Inspect the packed files before uploading. The uploader creates private Hugging Face
-                  repositories by default. Make sure reviewers can access your batch before opening the
-                  generated GitHub issue. Central merging has not started yet.
+                  Inspect the packed files and set <code>BATCH</code> to the printed folder path before
+                  uploading. The uploader creates private Hugging Face repositories by default. Make sure
+                  reviewers can access your batch before opening the generated GitHub issue. Central merging
+                  has not started yet.
                 </p>
               </div>
               <div class="codebox">
                 <pre>
 etb check
 etb pack
-etb upload</pre>
+# Inspect the batch, then use its printed path.
+hf auth login
+etb upload "$BATCH"</pre>
               </div>
             </div>
           </div>

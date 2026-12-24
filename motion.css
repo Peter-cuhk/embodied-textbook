@@ -1,0 +1,583 @@
+/* A single video texture, wrapped around the opening spread. */
+body > header {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  background: transparent;
+  border: none;
+  color: white;
+}
+header .bar {
+  max-width: 1660px;
+  height: 86px;
+}
+header .brand svg {
+  color: #94b8ff;
+}
+header .repo {
+  border-color: #ffffff55;
+  background: #0b112330;
+  backdrop-filter: blur(16px);
+}
+header nav {
+  color: #edf2ff;
+  text-shadow: 0 1px 10px #010817;
+}
+header a:hover,
+header button:hover:not(:disabled),
+.hero .down:hover {
+  color: #aec9ff;
+}
+.hero {
+  --paper: #060d1b;
+  --timing: cubic-bezier(0.2, 0.72, 0.14, 1);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  padding: 90px 0 74px;
+  min-height: max(630px, 100svh);
+  overflow: hidden;
+  background: var(--paper);
+  color: white;
+}
+#backdrop,
+#wall,
+#backdrop::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#backdrop {
+  z-index: -1;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #1a3d77 0, #0d1a37 40%, #040917 85%);
+}
+#wall {
+  transform: translate3d(var(--x, 0), var(--y, 0), 0);
+  transition: transform 1.35s cubic-bezier(0.12, 0.52, 0.24, 0.96);
+}
+#wall canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+#reel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+#backdrop::after {
+  content: "";
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(2, 7, 17, 0.92) 0%,
+      rgba(4, 10, 23, 0.14) 24%,
+      transparent 45%,
+      rgba(4, 10, 24, 0.09) 70%,
+      rgba(2, 7, 17, 0.9) 100%
+    ),
+    radial-gradient(
+      ellipse 53% 55% at 50% 51%,
+      rgba(5, 12, 28, 0.98) 0%,
+      rgba(5, 12, 28, 0.92) 35%,
+      rgba(6, 14, 31, 0.78) 56%,
+      rgba(7, 16, 34, 0.4) 85%,
+      rgba(5, 12, 26, 0.28) 100%
+    ),
+    rgba(7, 16, 36, 0.13);
+}
+.coverCopy {
+  width: 100%;
+  max-width: 1550px;
+  position: relative;
+}
+.coverCopy .folio {
+  display: block;
+  width: clamp(62px, 5.3vw, 88px);
+  height: auto;
+  margin: 0 auto clamp(18px, 2vw, 33px);
+  filter: drop-shadow(0 0 28px #305ab899);
+}
+.coverCopy h1 {
+  font-size: clamp(80px, 9.3vw, 156px);
+  line-height: 1.03;
+  letter-spacing: -0.033em;
+  text-shadow: 0 4px 40px #050b1a52;
+}
+.coverCopy h1 em {
+  color: #97bcff;
+  background: linear-gradient(120deg, #c3daff 0%, #89b2ff 46%, #668fff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding: 0 0.085em 0.05em 0;
+  margin-right: -0.085em;
+  text-shadow: none;
+}
+.coverCopy p {
+  color: #d1d9e9;
+  font-size: clamp(17px, 1.33vw, 21px);
+  font-weight: 400;
+  margin: clamp(17px, 2.6vh, 31px) auto clamp(28px, 4vh, 44px);
+  text-shadow: 0 1px 12px #040917;
+}
+.coverCopy .btn,
+#guidePlay {
+  border-radius: 60px;
+  min-height: 50px;
+  padding: 12px 22px;
+  gap: 10px;
+  transition:
+    transform 0.24s,
+    background 0.24s,
+    border-color 0.24s;
+}
+.coverCopy .btn {
+  color: white;
+  background: rgba(67, 87, 128, 0.16);
+  border: 1px solid #dce7ff63;
+  backdrop-filter: blur(12px);
+}
+.coverCopy .btn.primary {
+  color: #0a142c;
+  background: #f8fbff;
+  border-color: #f8fbff;
+  box-shadow: 0 4px 22px #0508124a;
+}
+.coverCopy .btn.primary svg {
+  fill: currentColor;
+  width: 15px;
+}
+.coverCopy .btn:hover:not(:disabled) {
+  color: white;
+  background: rgba(88, 113, 162, 0.45);
+  border-color: #dce7ffad;
+  transform: translateY(-2px);
+}
+.coverCopy .btn.primary:hover:not(:disabled) {
+  background: #dbe8ff;
+  color: #0a142c;
+}
+.down,
+.motion-controls {
+  position: absolute;
+  bottom: clamp(24px, 4vh, 48px);
+  display: flex;
+  align-items: center;
+}
+.down {
+  left: 50%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 44px;
+  justify-content: center;
+  color: #e4edff;
+}
+.down svg {
+  height: 29px;
+  width: 29px;
+  stroke-width: 1.5;
+}
+.motion-controls {
+  right: var(--pad);
+  gap: 8px;
+}
+.motion-controls button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #e7efff42;
+  background: #080f2170;
+  color: #fff;
+  width: 38px;
+  height: 38px;
+  backdrop-filter: blur(12px);
+}
+.motion-controls button:hover:not(:disabled) {
+  color: white;
+  background: #465574;
+}
+.motion-controls svg {
+  height: 16px;
+  width: 16px;
+}
+#pauseCover svg + svg,
+.still #pauseCover svg:first-child {
+  display: none;
+}
+.still #pauseCover svg + svg {
+  display: block;
+}
+#explore {
+  padding-top: clamp(32px, 5.4vh, 64px);
+  scroll-margin-top: -20px;
+}
+.episodeIntro {
+  margin-bottom: 24px;
+}
+.episodeIntro h2 {
+  font-size: clamp(42px, 4.35vw, 66px);
+}
+#guidePlay {
+  color: var(--blue);
+  min-height: 42px;
+  padding: 9px 16px;
+}
+@keyframes reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(17px);
+    filter: blur(7px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes paging {
+  0% {
+    transform: perspective(300px) rotateY(-80deg) scale(0.75);
+    opacity: 0;
+  }
+  100% {
+    transform: perspective(300px) rotateY(0) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+.hero.opening:not(.still) .folio path {
+  transform-origin: 44px 38px;
+  animation: paging 0.95s var(--timing) backwards;
+}
+.hero.opening .folio path:nth-child(2) {
+  animation-delay: 0.11s;
+}
+.hero.opening .folio path:nth-child(3) {
+  animation-delay: 0.22s;
+}
+.hero.opening:not(.still) .coverCopy h1 {
+  animation: reveal 1s 0.29s var(--timing) backwards;
+}
+.hero.opening:not(.still) .coverCopy p {
+  animation: reveal 0.85s 0.56s var(--timing) backwards;
+}
+.hero.opening:not(.still) .coverCopy .actions {
+  animation: reveal 0.85s 0.74s var(--timing) backwards;
+}
+.hero:not(.still) .down svg {
+  animation: drift 2.4s ease-in-out infinite;
+}
+@media (max-width: 960px) {
+  .coverCopy h1 {
+    font-size: 11.6vw;
+  }
+  #backdrop::after {
+    background:
+      linear-gradient(#040a18ed, transparent 22%, transparent 80%, #040a18ed),
+      radial-gradient(ellipse 80% 49%, #050c1c 10%, #050c1cde 51%, #050c1c75 100%);
+  }
+}
+@media (max-width: 780px) {
+  header .bar {
+    height: 68px;
+  }
+  header nav {
+    background: #090f1f;
+    color: #fff;
+  }
+  .coverCopy {
+    padding-inline: 20px;
+  }
+  .hero {
+    padding: 84px 0 72px;
+    min-height: max(565px, 100svh);
+  }
+  .coverCopy .btn {
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+  .episodeIntro {
+    margin: 0 5px 17px;
+  }
+  .episodeIntro h2 {
+    font-size: clamp(30px, 7.9vw, 45px);
+  }
+  #guidePlay {
+    padding: 6px 10px;
+    min-height: 36px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .motion-controls button {
+    width: 35px;
+    height: 35px;
+  }
+}
+@media (max-width: 565px) {
+  .hero {
+    min-height: max(635px, 100svh);
+  }
+  .coverCopy .folio {
+    width: 54px;
+    margin-bottom: 22px;
+  }
+  .coverCopy h1 {
+    font-size: clamp(73px, 20vw, 102px);
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+  }
+  .coverCopy h1 em {
+    display: block;
+  }
+  .coverCopy p {
+    font-size: 15px;
+    text-wrap: balance;
+    max-width: 375px;
+    margin: 23px auto 26px;
+  }
+  .coverCopy .actions {
+    flex-flow: column;
+    gap: 11px;
+  }
+  .coverCopy .btn {
+    width: 218px;
+  }
+  #backdrop::after {
+    background:
+      linear-gradient(#030915dc 0%, #050c1c44 19%, #040c1b55 72%, #030915dc 100%),
+      radial-gradient(ellipse 75% 46%, #050c1cfa 10%, #050c1cc9 53%, #050c1c31 100%);
+  }
+}
+@media (max-width: 355px) {
+  #guidePlay {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+  .episodeIntro h2 {
+    font-size: 27px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero .coverCopy *,
+  .hero .down svg {
+    animation: none !important;
+    transition: none !important;
+  }
+  #wall {
+    transition: none;
+  }
+}
+/* Callouts are attached to the recorded frame, including on a manual chapter jump. */
+#cue {
+  --signal: #80b5ff;
+  --reach: clamp(26px, 4vw, 64px);
+  position: absolute;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+  color: white;
+}
+#cue.bad {
+  --signal: #ff995f;
+}
+#cue.good {
+  --signal: #46e2ae;
+}
+.cueDot {
+  position: absolute;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  top: -7px;
+  left: -7px;
+  background: var(--signal);
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 5px #0a16255e,
+    0 1px 10px #08142590;
+  z-index: 1;
+}
+.cueDot::before {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--signal);
+}
+.cueLeader {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  height: 1.5px;
+  width: calc(var(--reach) * 1.414);
+  transform-origin: 100% 50%;
+  transform: rotate(45deg);
+  background: white;
+  box-shadow: 0 1px 2px #08142470;
+}
+.cueText {
+  position: absolute;
+  right: var(--reach);
+  bottom: var(--reach);
+  transform: translateY(50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(11px, 1vw, 14px);
+  line-height: 1.4;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  backdrop-filter: blur(14px);
+  border-radius: 8px;
+  background: #09101fe8;
+  border: 1px solid #ffffff75;
+  padding: 7px 11px;
+  box-shadow: 0 4px 18px #070f2029;
+}
+.cueText::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+#beatClock {
+  position: absolute;
+  top: 17px;
+  right: 18px;
+  padding: 7px 12px;
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #ffffff35;
+  border-radius: 7px;
+  pointer-events: none;
+  background: #07111fc7;
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+}
+#beatClock::after {
+  position: absolute;
+  content: "";
+  height: 2px;
+  inset: auto 0 0 0;
+  transform: scaleX(var(--elapsed, 0));
+  transform-origin: 0 0;
+  background: #93b8ff;
+}
+.tick {
+  transition:
+    background 0.18s,
+    box-shadow 0.18s,
+    transform 0.2s;
+}
+.tick.active {
+  transform: translateY(-2px);
+}
+@keyframes signal {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes leader {
+  from {
+    transform: rotate(45deg) scaleX(0);
+  }
+}
+@keyframes caption {
+  from {
+    opacity: 0;
+    transform: translate(7px, 50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cueDot::before {
+    animation: signal 1.85s ease-out 2;
+  }
+  .cueLeader {
+    animation: leader 0.26s ease-out both;
+  }
+  .cueText {
+    animation: caption 0.26s 0.18s ease-out both;
+  }
+  .tick:hover {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 700px) {
+  #beatClock {
+    top: 10px;
+    right: 11px;
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  .cueText {
+    font-size: 11px;
+    gap: 6px;
+    padding: 5px 8px;
+  }
+  .cueDot {
+    width: 11px;
+    height: 11px;
+    top: -5.5px;
+    left: -5.5px;
+  }
+}
+@keyframes withdraw {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(12%) scale(1.16);
+  }
+}
+@keyframes recede {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero {
+      view-timeline-name: --cover;
+    }
+    .hero:not(.still) #backdrop {
+      animation: withdraw linear both;
+      animation-timeline: --cover;
+      animation-range: exit 0% exit 100%;
+    }
+    .hero:not(.still) .coverCopy {
+      animation: recede linear forwards;
+      animation-timeline: --cover;
+      animation-range: exit 10% exit 65%;
+    }
+  }
+}

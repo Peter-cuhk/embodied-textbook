@@ -59,6 +59,7 @@
     playing = false,
     tour = false,
     pauseUntil = 0,
+    remaining = 0,
     beat = 0,
     rate = 1;
   const ticks = T.map((t) => {
@@ -126,6 +127,18 @@
       row("goal", "Benchmark result", "Both items are in the basket at frame 666.", "good")
     );
   }
+  function revealNote() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    [...$("explanation").children].forEach((el, j) => {
+      el.animate(
+        [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 260, delay: j * 65, fill: "backwards", easing: "cubic-bezier(.17,.75,.22,1)" },
+      );
+    });
+  }
   function select(i) {
     if (index === i) return;
     index = i;
@@ -136,6 +149,7 @@
     $("prev").disabled = !i;
     $("next").disabled = i === T.length - 1;
     $("explanation").innerHTML = "<h3>" + TITLES[i] + "</h3>" + explain(t);
+    if (!playing && document.activeElement !== $("scrub")) revealNote();
     $("range").textContent = t.f[0] === t.f[1] ? "Frame " + t.f[0] : "Frames " + t.f.join("–");
     ticks.forEach((b, j) => {
       b.classList.toggle("active", i === j);
@@ -357,6 +371,35 @@
     if ((film.readyState < 2 || film.seeking) && frame === 490) draw(poster);
   };
   poster.src = "episode/opening.jpg";
+  // The marks refer to the external view only, at the exact saved frames.
+  // Coordinates are relative to the 1600 × 900 image, not to the page.
+  const markers = new Map([
+    [471, [24, 66.4, 50, "Empty grasp", "bad"]],
+    [490, [26, ...AIMS[26], "Target · soup can", "aim"]],
+    [497, [26, 67.7, 55.4, "43° tilt", "bad"]],
+    [523, [28, 70.8, 66.3, "Replan · side grasp", "aim"]],
+    [572, [31, 71.5, 65, "Grasp confirmed", "good"]],
+    [648, [37, 89.2, 42.7, "Can in basket", "good"]],
+    [666, [41, 89.2, 42.7, "Both goals met", "good"]],
+  ]);
+  const holdMs = 3400;
+  function mark(f) {
+    const point = markers.get(f);
+    const cue = $("cue");
+    const show = point && point[0] === index && !swapped && (!playing || pauseUntil);
+    cue.hidden = !show;
+    if (show) {
+      const [, x, y, text, color] = point;
+      cue.className = color;
+      cue.style.left = x + "%";
+      cue.style.top = y + "%";
+      cue.querySelector(".cueText").textContent = text;
+      $("aim").hidden = true;
+    }
+    const timer = $("beatClock");
+    timer.hidden = !tour || !(pauseUntil || remaining);
+    if (!timer.hidden) timer.textContent = beat + " / " + BEATS.length + " · " + BEATS[beat - 1][2];
+  }
   function update(f) {
     frame = f;
     $("scrub").value = f;
@@ -375,6 +418,7 @@
       $("aim").style.left = x + "%";
       $("aim").style.top = y + "%";
     }
+    mark(f);
   }
   $("pip").onclick = () => {
     swapped = !swapped;
@@ -403,7 +447,7 @@
     jump(at(f), f);
   }
   // Buffer once so a jump is accurate even on hosts without byte-range support.
-  fetch("episode/views.mp4")
+  fetch("episode/views.mp4", { priority: "low" })
     .then((r) => {
       if (!r.ok) throw Error(r.status);
       return r.blob();
@@ -432,7 +476,10 @@
   };
   film.onplaying = () => ($("buffer").hidden = true);
   function controls() {
-    $("tour").innerHTML = tour ? icon("pause") + "Stop walkthrough" : icon("play") + "Play walkthrough";
+    const control = icon(tour && playing ? "pause" : "play");
+    $("tour").innerHTML =
+      control + (tour ? (playing ? "Pause walkthrough" : "Resume walkthrough") : "Play walkthrough");
+    $("guidePlay").innerHTML = control + (tour ? (playing ? "Pause tour" : "Resume tour") : "Play tour");
     $("play").innerHTML = icon(playing ? "pause" : "play");
     for (const b of [$("play"), $("surface")])
       b.setAttribute("aria-label", (playing ? "Pause" : "Play") + (b === $("surface") ? " video" : ""));
@@ -442,6 +489,7 @@
     if (!film.error) $("buffer").hidden = true;
     film.pause();
     tour = false;
+    remaining = 0;
     playing = false;
     pauseUntil = 0;
     controls();
@@ -449,6 +497,10 @@
   }
   function resume() {
     startTicks();
+    if (film.error) {
+      stop();
+      return;
+    }
     if (film.readyState < 1) {
       $("buffer").hidden = false;
       return;
@@ -463,6 +515,24 @@
     });
   }
   function toggle() {
+    if (tour) {
+      if (playing) {
+        remaining = pauseUntil ? Math.max(1, pauseUntil - performance.now()) : 0;
+        pauseUntil = 0;
+        film.pause();
+        playing = false;
+      } else {
+        playing = true;
+        if (remaining) {
+          pauseUntil = performance.now() + remaining;
+          remaining = 0;
+          startTicks();
+        } else resume();
+      }
+      controls();
+      update(frame);
+      return;
+    }
     if (playing) {
       stop();
       return;
@@ -474,9 +544,10 @@
     resume();
   }
   $("play").onclick = $("surface").onclick = toggle;
-  $("tour").onclick = () => {
+  $("guidePlay").onclick = $("tour").onclick = () => {
     if (tour) {
-      stop();
+      toggle();
+      showArea($("explore"));
       return;
     }
     stop();
@@ -490,18 +561,24 @@
   };
   function tick(now) {
     if (playing && pauseUntil) {
+      $("beatClock").style.setProperty("--elapsed", Math.min(1, 1 - (pauseUntil - now) / holdMs));
       if (now >= pauseUntil) {
         pauseUntil = 0;
         if (beat >= BEATS.length) stop();
-        else resume();
+        else {
+          update(frame);
+          resume();
+        }
       }
     } else if (playing && !film.seeking && film.readyState >= 2) {
       const f = Math.min(last, Math.floor(film.currentTime * hz + 0.0001));
       if (tour && f >= BEATS[beat][1]) {
         const [i, k] = BEATS[beat++];
         film.pause();
-        pauseUntil = now + 3100;
+        pauseUntil = now + holdMs;
+        $("beatClock").style.setProperty("--elapsed", 0);
         seek(i, k);
+        revealNote();
       } else if (f !== frame) {
         select(at(f));
         update(f);
@@ -517,7 +594,7 @@
       seek(41, last);
     } else if (beat < BEATS.length) {
       beat = BEATS.length;
-      pauseUntil = performance.now() + 3100;
+      pauseUntil = performance.now() + holdMs;
       seek(41, last);
     }
   };
@@ -542,9 +619,11 @@
     $("large").innerHTML = icon(big ? "minimize-2" : "maximize-2");
     $("large").setAttribute("aria-label", big ? "Restore player" : "Enlarge player");
     $("large").title = big ? "Restore" : "Expand";
-    document.querySelectorAll("body>header,body>footer,.hero,main>.section,.caption,.skip").forEach((el) => {
-      el.inert = big;
-    });
+    document
+      .querySelectorAll("body>header,body>footer,.hero,.episodeIntro,main>.section,.caption,.skip")
+      .forEach((el) => {
+        el.inert = big;
+      });
     if (!big) showArea($("explore"));
   }
   $("large").onclick = enlarge;
@@ -554,7 +633,8 @@
       if ($("player").classList.contains("big")) enlarge();
       return;
     }
-    if (e.target.closest("input,select,summary,pre") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target.closest("input,select,summary,pre,.hero,header") || e.altKey || e.ctrlKey || e.metaKey)
+      return;
     const box = $("player").getBoundingClientRect();
     if (box.top >= innerHeight || box.bottom <= 0) return;
     if (e.key === " " && e.target === document.body) {
@@ -571,7 +651,7 @@
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && playing) stop();
+    if (document.hidden && playing) toggle();
   });
   const requested = Number(new URLSearchParams(location.search).get("step") ?? 26);
   jump(Number.isInteger(requested) && T[requested] ? requested : 26);
