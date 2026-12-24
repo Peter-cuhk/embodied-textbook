@@ -110,7 +110,7 @@ def test_a_used_up_account_stops_and_its_task_goes_back(home, monkeypatch):
     def fake(cfg, a, task):
         calls.append(a.name)
         if a.name == "empty": return {"stopped": "quota", "reason": "quota used up", "until": time.time() + 999, "quota": {}}
-        time.sleep(.05); return {"episode": "x", "success": True, "turns": 1}
+        time.sleep(.05); return {"episode": "x", "success": True, "turns": 1, "quota": {"weekly": {"used": .1, "resets_at": time.time()+9999}}}
     monkeypatch.setattr(work, "one", fake); work.run(CFG(home, [A(name="empty"), A(name="ok")]), [], True, 3, None)
     assert calls.count("empty") == 1 and calls.count("ok") == 3
     with settings.state() as s: assert len(s["done"]) == 3 and not s["claimed"] and s["accounts"]["empty"]["blocked_until"] > time.time()
@@ -164,3 +164,145 @@ def test_a_batch_with_private_data_is_not_uploaded(home, monkeypatch):
     b = home / "b"; b.mkdir(); (b / "manifest.json").write_text("{}"); (b / "x.txt").write_text("sk-" + "a" * 30)
     monkeypatch.setitem(sys.modules, "huggingface_hub", type(sys)("huggingface_hub")); sys.modules["huggingface_hub"].HfApi = lambda: pytest.fail("reached the network")
     with pytest.raises(SystemExit): share.upload(CFG(home, []), b, True)
+
+
+@pytest.mark.parametrize("bad", [{"name": ".."}, {"jobs": 0}, {"jobs": 2}, {"auth": "none"}])
+def test_invalid_workers_refused(bad):
+    with pytest.raises(ValueError):
+        A(**bad)
+
+
+def test_worker_crash_fails_command_and_returns_claim(home, monkeypatch):
+    def broken(*args):
+        raise FileNotFoundError("simulator missing")
+    monkeypatch.setattr(work, "one", broken)
+    with pytest.raises(SystemExit, match="simulator missing"):
+        work.run(CFG(home, [A()]), [], True, 1, None)
+    with settings.state() as s:
+        assert not s["claimed"] and not s["done"]
+
+
+def test_nothing_recorded_is_an_error(home):
+    from etb.collect import __main__ as cli
+    with pytest.raises(SystemExit) as e:
+        cli.do_check(type("Args", (), {"folder": str(home)}))
+    assert e.value.code
+    a = A()
+    work.note(a, blocked_until=time.time() + 600)
+    with pytest.raises(SystemExit, match="0 of 1"):
+        work.run(CFG(home, [a]), [], True, 1, None)
+
+
+def test_reserve_after_first_episode_stops_now_mode(home, monkeypatch):
+    calls = []
+    def almost_full(*args):
+        calls.append(1)
+        return {"episode": "ok", "success": False, "turns": 2,
+                "quota": {"weekly": {"used": .92, "resets_at": time.time() + 500}}}
+    monkeypatch.setattr(work, "one", almost_full)
+    with pytest.raises(SystemExit, match="1 of 2"):
+        work.run(CFG(home, [A()]), [], True, 2, None)
+    assert len(calls) == 1
+
+
+def test_no_weekly_report_cannot_run_indefinitely(home, monkeypatch):
+    monkeypatch.setattr(work, "one", lambda *_: {"episode": "x", "success": True, "turns": 2})
+    with pytest.raises(SystemExit, match="1 of 2"):
+        work.run(CFG(home, [A()]), [], True, 2, None)
+
+
+def test_worker_env_filters_custom_keys(home, monkeypatch):
+    a = A(name="a", key_env="ALPHA", auth="apikey")
+    b = A(name="b", key_env="BETA", auth="apikey")
+    for k in ("ALPHA", "BETA", "HF_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
+        monkeypatch.setenv(k, "synthetic-" + k)
+    env = work.child_env(CFG(home, [a, b]), a)
+    assert env["OPENAI_API_KEY"] == "synthetic-ALPHA"
+    assert not {"ALPHA", "BETA", "HF_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"} & env.keys()
+
+
+def test_quota_nonstandard_windows_and_nulls_are_unknown():
+    assert not models.codex_windows({"payload": {"rate_limits": {
+        "primary": {"used_percent": 99, "window_minutes": 300},
+        "secondary": {"used_percent": 12, "window_minutes": 60, "resets_at": 51}}}})
+    assert not models.claude_windows({"type": "rate_limit_event", "rate_limit_info": {
+        "unifiedWindows": {"five_hour": None, "seven_day": {"utilization": None}}}})
+
+
+def test_no_batch_clobber_and_only_known_files(home):
+    cfg = CFG(home, [])
+    ep = make(cfg.runs)
+    (ep / ".env").write_text("unexpected")
+    (ep / "notes.log").write_text("private")
+    (ep / "workspace/key").symlink_to(ep / ".env")
+    batch = share.pack(cfg)
+    assert not {".env", "notes.log", "key"} & {p.name for p in batch.rglob("*")}
+    assert share.pack(cfg) is None
+    with pytest.raises(FileExistsError):
+        share.pack(cfg, out=batch)
+    assert (batch / "manifest.json").is_file()
+
+
+def test_upload_checks_visibility_before_sending_files(home, monkeypatch):
+    cfg = CFG(home, [])
+    make(cfg.runs)
+    batch = share.pack(cfg)
+    class API:
+        def whoami(self): return {"name": "fixture"}
+        def create_repo(self, *args, **kwargs): assert kwargs["private"]
+        def repo_info(self, **kwargs): return type("Info", (), {"private": False})
+        def upload_folder(self, **kwargs): pytest.fail("sent data to a public repo")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", type(sys)("huggingface_hub"))
+    sys.modules["huggingface_hub"].HfApi = API
+    with pytest.raises(SystemExit, match="visibility"):
+        share.upload(cfg, batch, False)
+
+
+def test_upload_rejects_tampering_before_network(home, monkeypatch):
+    cfg = CFG(home, [])
+    make(cfg.runs)
+    batch = share.pack(cfg)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", type(sys)("huggingface_hub"))
+    sys.modules["huggingface_hub"].HfApi = lambda: pytest.fail("reached network")
+    (batch / ".extra").write_bytes(b"private")
+    with pytest.raises(SystemExit, match="unexpected"):
+        share.upload(cfg, batch, False)
+    (batch / ".extra").unlink()
+    next(batch.rglob("labels.json")).write_text("{}")
+    with pytest.raises(SystemExit, match="failed review"):
+        share.upload(cfg, batch, False)
+
+
+def test_malformed_episode_rejected(home):
+    ep = make(home, **{"outcome.json": {}})
+    assert check.episode(ep)[0]
+
+
+def test_partial_quota_status(home, monkeypatch, capsys):
+    from etb.collect import __main__ as cli
+    monkeypatch.setattr(cli, "load", lambda: CFG(home, [A()]))
+    quota = {"weekly": {"used": .91, "resets_at": time.time() + 1800}}
+    work.note(A(), quota, reported_at=time.time())
+    cli.status(None)
+    output = capsys.readouterr().out
+    assert "91.0% used" in output and "5h: unknown" in output and "10% kept" in output
+
+
+def test_last_slot_is_reassigned_after_account_pause():
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    budget = work.Budget(1)
+    assert budget.take()
+    with ThreadPoolExecutor(1) as pool:
+        entered = threading.Event()
+        def other_worker():
+            entered.set()
+            return budget.take()
+        future = pool.submit(other_worker)
+        try:
+            assert entered.wait(2) and not future.done()
+        finally:
+            budget.give_back()
+        assert future.result(timeout=2)
+        budget.complete()
+        assert budget.finished() and not budget.take()

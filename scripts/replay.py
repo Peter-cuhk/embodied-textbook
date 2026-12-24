@@ -16,6 +16,7 @@ def judge(r, about, to=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--no-write", action="store_true")
     p.add_argument("runs", nargs="*", type=Path); p.add_argument("--dataset", type=Path); p.add_argument("--episode", type=int); p.add_argument("--to", type=int); a = p.parse_args()
     if a.dataset:
         info = json.loads((a.dataset / "textbook/replay/index.json").read_text()); jobs = [(a.dataset / f"textbook/replay/episode_{i:06d}.npz", x, None) for i, x in enumerate(info) if a.episode in (None, i)]
@@ -23,7 +24,7 @@ def main():
     bad = 0
     for npz, about, out in jobs:
         t = time.time(); r = Player(npz, about).play(a.to); r["exact"] = judge(r, about, a.to); bad += not r["exact"]
-        if out: out.write_text(json.dumps(r, indent=1))
+        if out and not a.no_write: out.write_text(json.dumps(r, indent=1))
         print("REPLAY", "EXACT" if r["exact"] else "DIFFERS", about["entry"][:80], json.dumps({k: v for k, v in r.items() if k != "exact"}), f"{time.time() - t:.0f}s", flush=True)
     sys.exit(bad > 0)
 

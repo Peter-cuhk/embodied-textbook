@@ -31,6 +31,12 @@ def private(folder: Path) -> list[str]:
 
 def episode(ep: Path) -> tuple[list[str], dict]:
     """-> (problems, facts)"""
+    try: return _episode(ep)
+    except (KeyError, TypeError, ValueError, AttributeError, OSError, IndexError) as exc:
+        return [f"invalid record: {exc}"], {}
+
+
+def _episode(ep: Path):
     bad = [f"missing {n}" for n in NEEDED if not (ep / n).is_file() or not (ep / n).stat().st_size]
     if not any((ep / "model" / n).is_file() for n in ("session.jsonl", "stream.jsonl", "messages.jsonl")): bad.append("no record of the dialogue")
     if bad: return bad, {}
@@ -43,9 +49,12 @@ def episode(ep: Path) -> tuple[list[str], dict]:
     for t in turns:
         if t["frame_before"] != at or t["frame_after"] < t["frame_before"]: bad.append(f"turn {t['turn']}: its frames do not follow the previous turn"); break
         at = t["frame_after"]
-    if not bad and at > out["frames"]: bad.append(f"turns cover {at} frames, the episode has {out['frames']}")
+    if not bad and at != out["frames"]: bad.append(f"turns cover {at} frames, the episode has {out['frames']}")
     for t in turns:
         for im in t.get("images") or []:
+            if not re.fullmatch(r"images/[0-9a-f]{24}\.(?:jpg|png)", im["file"]):
+                bad.append("invalid image path")
+                break
             f = ep / im["file"]
             if not f.is_file(): bad.append(f"turn {t['turn']}: image missing"); break
             if hashlib.sha256(f.read_bytes()).hexdigest()[:24] != f.stem: bad.append(f"turn {t['turn']}: image changed after recording"); break
@@ -57,6 +66,12 @@ def episode(ep: Path) -> tuple[list[str], dict]:
     seen = (ep / "model/prompt.txt").read_text() + json.dumps([t.get("reply") for t in turns])
     if leak := [w for w in HIDDEN if w in seen]: bad.append(f"the agent saw simulator facts: {leak}")
     m = rec.get("model") or {}
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", rec["entry"]) or type(rec["seed"]) != int:
+        bad.append("invalid task id or seed")
+    dialogue = {"codex":"session", "claude":"stream", "chat":"messages"}.get(m.get("driver"))
+    if not dialogue or not rows(ep / "model" / f"{dialogue}.jsonl"): bad.append("empty or missing dialogue")
+    if not json.loads((ep / "labels.json").read_text()): bad.append("empty labels")
+    if out["frames"] <= 0: bad.append("no simulator frames")
     facts = {"platform": rec["platform"], "entry": rec["entry"], "seed": rec["seed"], "model": m.get("model"), "driver": m.get("driver"), "harness": rec.get("harness"), "success": bool(out["success"]), "turns": len(turns), "frames": out["frames"],
              "actions": hashlib.sha256((ep / "hidden/tape/tape.npz").read_bytes()).hexdigest()}
     return bad, facts

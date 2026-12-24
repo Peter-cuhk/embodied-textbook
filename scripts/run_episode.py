@@ -9,6 +9,7 @@ import argparse, json, os, secrets, subprocess, sys, threading, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(ROOT), str(ROOT / "third_party/xsteer")]
 from etb import drivers, label, models  # noqa: E402
+from etb.collect import check
 from etb.tools import Robot  # noqa: E402
 VERSION = "embodied-textbook 0.6"
 
@@ -19,7 +20,7 @@ def record(a, m: dict, ep: Path) -> dict:
     token = secrets.token_hex(16); tf = ep / ".token"; tf.touch(0o600); tf.write_text(token)
     log = (ep / "server.log").open("w")
     srv = subprocess.Popen([sys.executable, str(ROOT / "scripts/robot_server.py"), "--platform", a.platform, "--suite", a.suite, "--entry", a.entry, "--seed", str(a.seed), "--episode", str(ep), "--motion-scale", str(a.motion_scale)],
-                           env=dict(os.environ, ETB_ROBOT_TOKEN=token), stdout=subprocess.PIPE, stderr=log, text=True)
+                           env=dict({k: v for k, v in os.environ.items() if k not in ("ETB_CHAT_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CODEX_HOME", "CLAUDE_CONFIG_DIR")}, ETB_ROBOT_TOKEN=token), stdout=subprocess.PIPE, stderr=log, text=True)
     rec = {"entry": a.entry, "seed": a.seed, "platform": a.platform, "started": time.time(), "harness": VERSION, "suite": a.suite}
     try:
         ready = None
@@ -67,15 +68,43 @@ def main():
     if ep.exists(): sys.exit(f"{ep} exists; choose another --out")
     need_space(a.out)
     m = {"model": a.model, "driver": a.driver, "effort": a.effort, "base_url": a.base_url}
-    try: rec = record(a, m, ep)
-    except models.Unavailable as err:  # keep the broken attempt out of the data
-        aside = a.out / "unfinished" / f"{ep.name}.{int(time.time())}"; aside.parent.mkdir(parents=True, exist_ok=True); ep.rename(aside)
-        print(json.dumps({"stopped": err.kind, "reason": err.reason, "until": err.until}), flush=True); sys.exit(3)
+    def quarantine():
+        if ep.exists():
+            aside = a.out / "unfinished" / f"{ep.name}.{time.time_ns()}"
+            aside.parent.mkdir(parents=True, exist_ok=True)
+            ep.rename(aside)
+            print(f"Attempt moved to {aside}", file=sys.stderr)
+
+    try:
+        finish_episode(a, m, ep)
+    except models.Unavailable as err:
+        quarantine()
+        print(json.dumps({"stopped": err.kind, "reason": err.reason, "until": err.until, "quota": err.quota}), flush=True)
+        sys.exit(3)
+    except BaseException:
+        quarantine()
+        raise
+
+
+def finish_episode(a, m, ep):
+    rec = record(a, m, ep)
     rec["outcome"] = json.loads((ep / "outcome.json").read_text())
-    (ep / "episode.json").write_text(json.dumps(rec, indent=1, default=str))
     done = subprocess.run([sys.executable, str(ROOT / "scripts/replay.py"), str(ep)], capture_output=True, text=True, timeout=900)  # in a fresh process
     if not (ep / "replay_check.json").exists(): (ep / "replay_check.json").write_text(json.dumps({"exact": False, "error": done.stderr[-600:]}))
-    summary = label.label_episode(ep)
+    try:
+        summary = label.label_episode(ep)
+    except Exception as exc:
+        err = models.Unavailable(m["model"], "error", f"labelling failed ({type(exc).__name__})", 0)
+        err.quota = rec["model"].get("quota") or {}
+        raise err from exc
+    (ep / "episode.json").write_text(json.dumps(rec, indent=1, default=str))
+    problems, _ = check.episode(ep)
+    if done.returncode or problems:
+        print("Episode failed validation: " + str(problems[:3]), file=sys.stderr)
+        err = models.Unavailable(m["model"], "error", "episode failed validation: " + str(problems[:2]), 0)
+        err.quota = rec["model"].get("quota") or {}
+        raise err
+
     print(json.dumps({"episode": str(ep), "model": m["model"], "success": rec["outcome"]["success"], "wall_s": rec["model"].get("wall_s"), "usage": rec["model"].get("usage"), "quota": rec["model"].get("quota"), "errors": rec["model"].get("errors"), **summary}, default=str))
 
 

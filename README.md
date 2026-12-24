@@ -1,85 +1,103 @@
 # Embodied Textbook
 
-An open dataset of AI agents operating robots. Each episode keeps two records side by side: what the agent saw, planned and expected, and what physically happened.
+Embodied Textbook records what a robot agent saw, planned and expected alongside what happened in the simulator. Each episode includes tool calls, observations, actions, physical outcomes and replay checks.
 
-This repository holds the recording harness and `etb`, a tool that lets anyone record episodes with the Claude Code or Codex plan they already have, and share them.
+**Harness v0.6.0** is the first source release. This is the collector and review toolkit. The combined dataset and central merge are still in preparation.
 
-**Status, December 2026.** The harness and `etb` work. The dataset itself is not released yet, and the central merge has not started. Expect changes.
+## Run a complete local check
 
-## How contributing works
-
-1. **Sign in** with the official Claude Code or Codex client, on your own machine. You can add several accounts of your own.
-2. **Pick a window.** `etb` starts shortly before your weekly allowance resets and leaves the share you want to keep.
-3. **Let it run.** Accounts work side by side. Every episode is labelled and replayed automatically.
-4. **Upload.** `etb upload` removes private data, sends the batch to your Hugging Face account and gives you a link to ask for a merge.
-5. **Review.** We check every batch again before it is merged.
-
-The ten people with the most merged episodes will be offered authorship on the paper. The closing date and final counting rule are not set yet.
-
-## Install
-
-You need Linux, Python 3.11 or newer, [uv](https://docs.astral.sh/uv/), and Claude Code or Codex.
+Start with Linux x86-64, Git, curl and [uv](https://docs.astral.sh/uv/). For the CPU path on Ubuntu, install `libosmesa6` and `libgl1`. Allow room for the 6.4 GB LIBERO-Plus archive, extracted assets and Python environments. No GPU or model credentials are required for this check.
 
 ```bash
-git clone https://github.com/Peter-cuhk/embodied-textbook.git
+git clone --branch v0.6.0 https://github.com/Peter-cuhk/embodied-textbook.git
 cd embodied-textbook
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -e ".[upload,dev]"
 bash scripts/setup_xsteer.sh
-pip install -e ".[upload]"
+bash scripts/setup_libero.sh
+export MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa
+python scripts/smoke_libero.py
 ```
 
-Then install at least one simulator. They come from [XSteer](https://github.com/CoCoMatrix/XSteer), which has its own guides and download sizes:
+If you downloaded the release ZIP, extract it, open the source directory and start at `uv venv`. Keep the checkout and editable install together. The CLI uses Python 3.11+ and runs the simulator in a separate Python 3.10 environment.
 
-| Simulator | Guide | Tested with this harness |
-|---|---|---|
-| LIBERO-Plus | `third_party/xsteer/platforms/libero/README.md` | yes |
-| RoboCasa365 | `third_party/xsteer/platforms/robocasa365/README.md` | yes, with a scripted agent |
+The check uses two local scripted agents with real LIBERO physics. Both deliberately end with a failed task. Look for **PASS** after two recordings, packing, an independent replay of each episode and a final checksum check. It uses a temporary directory, makes no model requests outside localhost and never uploads.
 
-The harness also needs Pillow and SciPy in the simulator's Python. Without a GPU, set `MUJOCO_GL=osmesa` and `PYOPENGL_PLATFORM=osmesa`.
+The installer uses the pinned XSteer and LIBERO-Plus revisions, NumPy patch and dependency files. It verifies the downloaded asset archive against XSteer's SHA-256 lock before extraction. If you already have the matching extracted assets, set `ETB_LIBERO_ASSETS` to the absolute path of the trusted `assets/` directory before setup. For headless CPU sessions, set both graphics variables above in each new shell.
 
-## Use
+## Collect with your own models
 
-```bash
-etb init                    # writes ~/.etb/config.toml; edit it
-etb login claude-1          # opens the official sign-in; repeat for each account
-etb login codex-1
-etb run --now --episodes 1  # try one episode right away
-etb check
-etb run                     # leave it running; each account waits for its window
-etb upload --public         # share, then open the printed link to ask for a merge
+Run `etb init`, then edit `~/.etb/config.toml`. The default setup fills in the LIBERO interpreter automatically. Set your contributor name and replace the example account blocks with accounts you own and are allowed to use. The public queue covers LIBERO-Plus and RoboCasa365. For the latter, follow `third_party/xsteer/platforms/robocasa365/README.md`, install Pillow and SciPy there and configure its interpreter separately. This release's end-to-end check covers LIBERO-Plus.
+
+Example for two independent OpenAI-compatible **Chat Completions** endpoints. Replace both addresses and model IDs. Models must support images and function calls. Omit `key_env` for an unauthenticated local endpoint.
+
+```toml
+[[account]]
+name = "worker-a"
+kind = "chat"
+base_url = "http://127.0.0.1:8000/v1"
+model = "your-model-a"
+key_env = "MODEL_A_KEY"
+
+[[account]]
+name = "worker-b"
+kind = "chat"
+base_url = "http://127.0.0.1:8001/v1"
+model = "your-model-b"
+key_env = "MODEL_B_KEY"
 ```
 
-`etb status` shows how much of each week is used, when it resets and when the account will start.
-
-A minimal account block:
+For Codex or Claude Code, install the official client on your PATH. Use one block per account with its own name and home directory. For API access add `auth = "apikey"` and `key_env = "YOUR_KEY_VARIABLE"`. Supply the key through the environment. For a provider-authorized subscription, use the client's sign-in through `etb login codex-1` or `etb login claude-1`. Only keep accounts you intend to run.
 
 ```toml
 [[account]]
 name = "codex-1"
-kind = "codex"              # or claude, or chat for any OpenAI-compatible API
-model = "gpt-6.3-astra"
-reset = "sun 09:00"         # corrected by itself after the first episode
+kind = "codex"            # or "claude"
+model = "your-model-id"
+reset = "sun 09:00"       # local time, fallback until a weekly report arrives
 start_before = "24h"
-keep = 10                   # percent of the week that stays yours
+keep = 10                 # stop starting episodes at 90% reported weekly use
 ```
 
-How `etb` treats your accounts:
+```bash
+etb status
+etb run --platform libero --now --episodes 2
+etb check
+etb status
+```
 
-- It runs the unmodified official clients. It never asks for a password or a token.
-- Each account has its own folder under `~/.etb/accounts`, and no account sees another one's sign-in.
-- An account stops at your reserve, at its 5-hour limit, or when its sign-in expires. The interrupted attempt is kept out of the data and the task goes back to the queue.
+Each configured account gets its own worker. Use `--account NAME` to select one, or repeat it to select several. The episode count applies across all workers. Claims are locked per `ETB_HOME` (default `~/.etb`). A failed robot task can be useful training data. Interrupted runs and failed validation go to `runs/<platform>/unfinished/`. An unmet episode count in immediate mode, a worker crash or an empty check returns a nonzero exit status.
 
-## Before you share: accounts and terms
+## Quota monitoring
 
-Use only accounts that belong to you, and read your provider's terms. As of December 2026:
+`etb status` shows the last reported weekly and five-hour windows, reset times and account pauses. The client reports are snapshots from collection. Missing or expired measurements show as `unknown`. Chat endpoints generally provide no subscription windows. Check your provider's dashboard before the first run and use finite episode counts for metered APIs.
 
-- [OpenAI's terms](https://openai.com/policies/terms-of-use/) do not allow extracting output automatically, circumventing rate limits, or using output to develop competing models.
-- [Anthropic's Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance) say plan limits assume ordinary, individual use.
+- `etb run` waits for the configured window. `--now` skips the calendar wait. Both respect known blocks, weekly reserves and the 95% five-hour threshold.
+- The scheduler checks **between episodes**. The first episode can start without a report, and a running episode can cross a threshold. A subscription worker stops if it finishes without a valid weekly report. External use of the account may change the balance.
+- Rate limits and authentication failures pause the affected account. A chat endpoint's numeric HTTP 429 Retry-After is honored. Sign in again after a login failure. Never use multiple accounts to circumvent a provider's limits.
 
-We cannot tell you that automated runs on a subscription are allowed. If you are unsure, use an API key (`auth = "apikey"` with `key_env`) or an open model (`kind = "chat"`), and check that you may publish the output.
+## Pack, inspect and upload
 
-## What is shared, and what is not
+```bash
+etb pack
+# Set BATCH to the exact directory printed by etb pack.
+etb review "$BATCH" --replay
+hf auth login
+etb upload "$BATCH"
+```
 
-`etb upload` sends the dialogue, the images the agent saw, the actions, the simulator's records and the labels. Before that it removes account ids, client settings, encrypted reasoning, local paths, logs and scratch files, then scans the result for keys, tokens, e-mail addresses and home folders. A batch with a finding is not uploaded. Please still look at your batch before you make it public.
+Install the upload extra above and use a Hugging Face identity with dataset write access. Older Hub clients use `huggingface-cli login`. Inspect the files **before** uploading. Packing selects the expected episode files, excludes checkpoints, logs and scratch files, filters client records and scans text for common secrets. Automated scans can miss sensitive material in images or free text.
+
+By default the upload creates a **private** dataset in your namespace. It verifies the manifest and refuses a repository with a different visibility. A retry uses the same folder. To make a new upload public, explicitly choose `--public` on the first upload. For an existing private batch, manage access on Hugging Face. Grant reviewers access before opening the printed GitHub issue link. Uploading never merges a batch into the dataset or files an issue automatically.
+
+Maintainers can run `etb review USER/REPO --replay --ledger ledger.jsonl` and add `--merge` only after approval. Use an isolated environment to replay submissions. Review checks file hashes, metadata, duplicates and episode consistency. Rejected batches leave the ledger unchanged.
+
+The ten people with the most merged episodes will be offered authorship on the paper. The closing date and final counting rule are not set yet.
+
+## Before you share
+
+Use only accounts you own and outputs you have permission to contribute. Check the [OpenAI terms](https://openai.com/policies/terms-of-use/) or [Claude Code terms](https://code.claude.com/docs/en/legal-and-compliance) as applicable. Confirm that your provider permits automated collection, training and redistribution. An API key or open model may suit your project better.
 
 ## For researchers
 
@@ -92,7 +110,7 @@ We cannot tell you that automated runs on a subscription are allowed. If you are
 ## Tests
 
 ```bash
-pip install -e ".[dev]" && pytest -q      # no simulator, no model, no network
+pytest -q      # no simulator, no model, no network
 ```
 
 ## License

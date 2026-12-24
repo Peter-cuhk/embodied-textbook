@@ -13,6 +13,7 @@ class Unavailable(RuntimeError):
 
     def __init__(self, model: str, kind: str, reason: str, until: float):
         super().__init__(f"{model}: {reason}")
+        self.quota = {}
         self.model, self.kind, self.reason, self.until = model, kind, reason, until
 
 
@@ -27,17 +28,33 @@ def account_trouble(model: str, text: str, windows: dict | None) -> Unavailable 
     return None
 
 
+def _window(value, reset, scale=1):
+    if type(value) not in (float, int) or not 0 <= value <= scale: return None
+    if type(reset) not in (float, int) or not 0 < reset < 10**11: return None
+    return {"used": value / scale, "resets_at": reset}
+
+
 def codex_windows(row: dict) -> dict:
-    """Quota windows in one line of a Codex session file."""
+    """Only the client's subscription windows, ignoring unrelated credit records."""
     out = {}
-    for w in ((row.get("payload") or {}).get("rate_limits") or {}).values():
-        if isinstance(w, dict) and w.get("window_minutes"):
-            out["weekly" if w["window_minutes"] > 1440 else "five_hour"] = {"used": w["used_percent"] / 100, "resets_at": w.get("resets_at") or 0}
+    limits = (row.get("payload") or {}).get("rate_limits") or {}
+    if not isinstance(limits, dict) or limits.get("limit_id") not in (None, "codex"): return {}
+    for w in limits.values():
+        if not isinstance(w, dict): continue
+        key = {300: "five_hour", 10080: "weekly"}.get(w.get("window_minutes"))
+        if key and (window := _window(w.get("used_percent"), w.get("resets_at"), 100)):
+            out[key] = window
     return out
 
 
 def claude_windows(row: dict) -> dict:
-    """Quota windows in one line of Claude Code's stream-json output."""
+    """Quota windows reported by Claude Code, including partial reports."""
     if row.get("type") != "rate_limit_event": return {}
-    found = (row.get("rate_limit_info") or {}).get("unifiedWindows") or {}
-    return {"weekly" if k == "seven_day" else k: {"used": w["utilization"], "resets_at": w["resetsAt"]} for k, w in found.items()}
+    info = row.get("rate_limit_info") or {}
+    found = info.get("unifiedWindows") or {}
+    out = {}
+    for name, key in (("five_hour", "five_hour"), ("seven_day", "weekly")):
+        w = found.get(name) or (info if info.get("rateLimitType") == name else {})
+        if isinstance(w, dict) and (window := _window(w.get("utilization"), w.get("resetsAt"))):
+            out[key] = window
+    return out

@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-upload = ["huggingface_hub>=0.24"]
+upload = ["huggingface_hub>=0.30", "socksio>=1.0"]
 dev = ["pytest>=7"]
 
 [project.scripts]
@@ -23,3 +23,6 @@ include = ["etb*"]
 
 [tool.setuptools.package-data]
 "etb.collect" = ["open_tasks.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

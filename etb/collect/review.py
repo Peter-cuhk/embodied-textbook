@@ -8,39 +8,50 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from . import check
+from . import check, share
 from .settings import REPO
 
 
-def fetch(batch: str) -> Path:
+def fetch(batch: str, target: str | None = None) -> Path:
     if Path(batch).is_dir(): return Path(batch)
     from huggingface_hub import snapshot_download
-    return Path(snapshot_download(batch, repo_type="dataset"))
+    from tempfile import mkdtemp
+    return Path(snapshot_download(batch, repo_type="dataset", local_dir=target or mkdtemp(prefix="etb-review-")))
 
 
-def ledger(path: Path) -> list[dict]:
-    return check.rows(path) if path.exists() else []
+def ledger(path: Path | None) -> list[dict]:
+    return check.rows(path) if path and path.exists() else []
 
 
-def review(batch: Path, book: Path, replay_with: dict[str, str] | None = None) -> dict:
+def review(batch: Path, book: Path | None, replay_with: dict[str, str] | None = None) -> dict:
     """Nothing in a batch is trusted: hashes, structure, privacy and duplicates are checked again here."""
     m = json.loads((batch / "manifest.json").read_text()); report = {"contributor": m["contributor"], "accepted": [], "rejected": []}
+    if m.get("format") != "embodied-textbook-batch/1" or not m.get("episodes"): raise ValueError("empty or unknown batch")
+    if any(f.is_symlink() for f in batch.rglob("*")): raise ValueError("batch contains symbolic links")
     real = {str(f.relative_to(batch)): hashlib.sha256(f.read_bytes()).hexdigest() for f in batch.rglob("*") if f.is_file() and f.name != "manifest.json" and ".cache" not in f.parts}
     listed = m["files"]; seen = {r["actions"] for r in ledger(book)}; tasks = {(r["platform"], r["entry"], r["seed"], r["model"]) for r in ledger(book)}
+    ids = {e["id"] for e in m["episodes"]}
+    episode_files = {k for k in real if k not in ("README.md", ".gitattributes")}
+    if any(len(parts := k.split("/", 2)) != 3 or parts[0] != "episodes" or parts[1] not in ids
+           for k in set(listed) | episode_files):
+        raise ValueError("manifest contains unrelated files")
     for e in m["episodes"]:
         ep, bad = batch / "episodes" / e["id"], []
-        if Path(e["id"]).name != e["id"] or not ep.is_dir(): report["rejected"].append({"id": e["id"], "problems": ["no such episode in the batch"]}); continue
+        if e["id"] in ("", ".", "..") or Path(e["id"]).name != e["id"] or not ep.is_dir(): report["rejected"].append({"id": e["id"], "problems": ["no such episode in the batch"]}); continue
         prefix = f"episodes/{e['id']}/"
         if {k: v for k, v in real.items() if k.startswith(prefix)} != {k: v for k, v in listed.items() if k.startswith(prefix)}: bad.append("files differ from the manifest")
         problems, facts = check.episode(ep); bad += problems + check.private(ep)
         if any(ep.rglob("*.pkl")): bad.append("contains a pickle file")
-        if facts:
+        if facts and not problems:
+            if e != {"id": f"{facts['entry']}__{facts['seed']}", **facts}: bad.append("manifest metadata mismatch")
+            if any(not share.allowed(str(f.relative_to(ep)), facts["driver"]) for f in ep.rglob("*") if f.is_file()):
+                bad.append("unexpected file in episode")
             if facts["actions"] in seen: bad.append("already in the dataset")
             elif (key := (facts["platform"], facts["entry"], facts["seed"], facts["model"])) in tasks: bad.append("this model already recorded this scene")
             if not bad and replay_with is not None:
                 py = replay_with.get(facts["platform"])
                 if not py: bad.append(f"cannot replay: no simulator for {facts['platform']}")
-                elif subprocess.run([py, str(REPO / "scripts/replay.py"), str(ep)], capture_output=True).returncode: bad.append("our own replay gives a different result")
+                elif subprocess.run([py, str(REPO / "scripts/replay.py"), "--no-write", str(ep)], capture_output=True, timeout=900).returncode: bad.append("our own replay gives a different result")
         if bad: report["rejected"].append({"id": e["id"], "problems": bad})
         else: seen.add(facts["actions"]); tasks.add(key); report["accepted"].append({"id": e["id"], **facts})
     return report

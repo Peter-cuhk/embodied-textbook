@@ -57,8 +57,14 @@ def run_cli(kind: str, model: str, effort: str, guide: str, mcp: list[str], out:
             rec.update(ch.parse_claude_stream(stream))
             for r in _lines(stream): windows |= models.claude_windows(r)
             trouble = str(rec.get("final_text")) if rec.get("is_error") else ""
+            if rec.get("exit_code") != 0:
+                trouble += (out / "stderr.txt").read_text(errors="replace")[-2000:]
         rec["quota"] = windows
-        if trouble and (bad := models.account_trouble(model, trouble, windows)): raise bad
+        if trouble and (bad := models.account_trouble(model, trouble, windows)):
+            bad.quota = windows
+            raise bad
+        if rec.get("exit_code") != 0 or rec.get("is_error"):
+            raise RuntimeError(f"{kind} failed or timed out, see model logs")
     finally:
         shutil.rmtree(dirs["root"], ignore_errors=True)  # Codex: holds a copy of the sign-in
     return rec
@@ -99,6 +105,9 @@ def chat(model: str, base_url: str, guide: str, robot: Robot, episode: Path, max
             except ValueError: args = {}
             content, _ = box.call(c["function"]["name"], args)
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": [{"type": "text", "text": x["text"]} if x["type"] == "text" else {"type": "image_url", "image_url": {"url": f"data:{x['mimeType']};base64,{x['data']}"}} for x in content]})
+        if box.finished: break
+    else:
+        raise TimeoutError("chat model timed out")
     log.close()
     (out / "messages.jsonl").write_text("".join(json.dumps(m, ensure_ascii=False) + "\n" for m in messages))
     rec["wall_s"] = round(time.time() - t0, 1)
@@ -115,8 +124,12 @@ def _post(url: str, body: dict, keys: list[str], model: str, session: str) -> di
             with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=head), timeout=600) as r: return json.loads(r.read())
         except urllib.error.HTTPError as err:
             text = f"{err.code} {err.read()[:600].decode(errors='replace')}"
-            if err.code in (401, 403, 429):
-                raise models.account_trouble(model, text, None) or models.Unavailable(model, "login", text[:200], time.time() + 3600)
+            if err.code == 429:
+                retry = err.headers.get("Retry-After", "")
+                delay = max(1, int(retry)) if retry.isdigit() else 3600
+                raise models.Unavailable(model, "quota", "rate limited", time.time() + delay)
+            if err.code in (401, 403):
+                raise models.Unavailable(model, "login", "access denied", time.time() + 3600)
             if err.code < 500 or wait > 60: raise RuntimeError(text)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
             if wait > 60: raise RuntimeError(f"network: {err}")

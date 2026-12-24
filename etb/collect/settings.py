@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-HOME = Path(os.environ.get("ETB_HOME", Path.home() / ".etb"))
+HOME = Path(os.environ.get("ETB_HOME", Path.home() / ".etb")).expanduser().resolve()
 REPO = Path(__file__).resolve().parents[2]
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -71,8 +71,12 @@ class Account:
 
     def __post_init__(self):
         if self.kind not in ("claude", "codex", "chat"): raise ValueError(f"{self.name}: kind must be claude, codex or chat")
-        if not re.fullmatch(r"[\w.-]+", self.name): raise ValueError(f"account name {self.name!r}: use letters, digits, - and _")
+        if self.name in (".","..") or not re.fullmatch(r"[\w.-]+", self.name): raise ValueError(f"account name {self.name!r}: use letters, digits, - and _")
         if not 0 <= self.keep < 100: raise ValueError(f"{self.name}: keep is a percentage from 0 to 99")
+        if type(self.jobs) is not int or self.jobs < 1: raise ValueError(f"{self.name}: jobs must be a positive integer")
+        if self.auth not in ("plan", "apikey"): raise ValueError(f"{self.name}: unknown auth method")
+        if self.kind != "chat" and self.auth == "plan" and self.jobs != 1: raise ValueError("use one job per subscription account")
+        if not self.model.strip(): raise ValueError(f"{self.name}: missing model")
         parse_reset(self.reset); hours(self.start_before)
         self.home = str(Path(self.home).expanduser() if self.home else HOME / "accounts" / self.name)
 
@@ -104,7 +108,15 @@ def load(path: Path | None = None) -> Settings:
     raw = tomllib.loads(path.read_text())
     accounts = [Account(**a) for a in raw.get("account", [])]
     if len({a.name for a in accounts}) != len(accounts): raise ValueError("two accounts have the same name")
-    return Settings(raw.get("contributor", {}), raw.get("simulators", {}), accounts, Path(raw.get("runs", HOME / "runs")).expanduser())
+    homes = [Path(a.home).resolve() for a in accounts if a.kind != "chat"]
+    if len(set(homes)) != len(homes): raise ValueError("each CLI account needs a separate home")
+    for a in accounts: a.home = str(Path(a.home).resolve())
+    sims = {k: os.path.expanduser(v) for k, v in raw.get("simulators", {}).items()}
+    if py := sims.get("libero"):
+        config = Path(py).absolute().parent.parent.parent / "plus-config"
+        if (config / "config.yaml").is_file():
+            os.environ.setdefault("LIBERO_CONFIG_PATH", str(config))
+    return Settings(raw.get("contributor", {}), sims, accounts, Path(raw.get("runs", HOME / "runs")).expanduser().resolve())
 
 
 def parse_reset(text: str) -> tuple[int, int, int]:
